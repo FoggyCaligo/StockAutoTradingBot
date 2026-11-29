@@ -203,7 +203,13 @@ flowchart TD
 
 시작 로그의 `Market trace output`에서 실제 DB·CSV 경로를 확인한다. `Market trace scan completed`의 `calculated`는 계산된 종목 수이며 저장 파일의 증가를 별도로 확인해야 한다. SQLite·CSV의 `Recorder ... sink disabled` 경고가 있으면 해당 저장 기능이 꺼진 상태일 수 있다. 실거래는 경고 후 계속되는 경로가 있지만, 수집 전용 모드는 DB/CSV 저장 실패를 감지하면 실패 종료한다.
 
-별도 `orders_*.csv`, `account_traces_*.csv`, `daily_reference_prices_*.csv`, `daily_rev.csv`, 상세 audit CSV와 현금 debug 파일은 현재 실거래 CSV 출력 정책에서 제외돼 있다. 관련 메서드·SQLite 내부 상태·백테스트 출력의 존재와 구분한다. 운영 PC의 파일은 자동으로 GitHub에 업로드되지 않는다.
+별도 `orders_*.csv`, `account_traces_*.csv`, `daily_reference_prices_*.csv`, `daily_rev.csv`, 상세 audit CSV와 현금 debug 파일은 현재 실거래 CSV 출력 정책에서 제외돼 있다. 관련 메서드·SQLite 내부 상태·백테스트 출력의 존재와 구분한다.
+
+운영 PC에는 `StockAutoTradingBot-PushMarketTrace` Windows 예약 작업이 등록되어 있다.
+매일 16:00(KST)에 `scripts/push_market_trace.ps1`를 실행하여 당일 시장 trace CSV와,
+실제 체결이 있었을 때 생성된 체결 CSV를 한 커밋으로 `origin/main`에 푸시한다. 체결이
+없는 날은 trace만 올리고, 둘 다 없는 날은 변경 없이 성공 종료한다. 실행 로그와 SQLite
+DB는 자동 업로드하지 않는다.
 
 근거: [db.py](../storage/db.py), [trace_helpers.py](../telemetry/trace_helpers.py), [run_real.ps1](../scripts/run_real.ps1).
 
