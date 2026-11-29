@@ -1,5 +1,8 @@
 # Daily Bot
 
+**신호·무거래 조사:** [무거래 원인과 보정 실행 방법](docs/NO_TRADE_DIAGNOSIS_20261128.md).
+**Codex 협업:** [사용자 작업 맥락](../docs/USER_WORKING_CONTEXT.md)과 루트 [AGENTS.md](../AGENTS.md)를 따른다.
+
 **현재 실행 과정:** [데일리봇 현재 동작 과정](docs/CURRENT_OPERATION_FLOW.md) — 2026-11-20 기준 코드·설정 대조. 실행 모드, 시간표, 주문·손절, 재시작, trace 기록과 백테스트 차이를 확인한다.
 
 현재 전략을 빠르게 이해하기 위한 입구 문서다. **실제 동작의 진실원천은 코드와 설정**이며, 우선순위는 다음과 같다.
@@ -154,9 +157,17 @@ API 키·계좌·접속 설정은 기존 `Daily_bot/.env`에서 읽는다. 기�
 
 ## 가상 호가 시장 백테스트
 
-표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 `ordinary-bull` 프로필이며 이전 모형은 `--fake-profile legacy`로 선택한다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), `x/n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
+표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 관측 변동성·가격대·잔량 분산을 반영한 `korean` 프로필이다. [한국장 보정과 새 6개월 자료](docs/KOREAN_VOLATILITY_20261128.md)를 참조한다. 이전 모형은 `--fake-profile ordinary-bull` 또는 `--fake-profile legacy`로 선택한다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), `x/n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
 
 ## 현재 전략과 맞춘 백테스트
+
+기본 체결 모형은 `--fill-model standard`다. 신호 시점 현재가로 전량 매수하고,
+이후 관측 현재가가 목표가 이상이면 목표가로 익절하는 간이 재생이다.
+동적 손절·시간 청산은 관측 현재가를 사용하며 세금·수수료를 결과에서 차감한다.
+주문 지연·부분체결·호가 대기열을 생략하고, 자료가 먼저 끝나면 마지막 관측가로
+정산하므로 실전 체결을 보장하지 않는다. `legacy`는 같은 방식의 호환 이름이다.
+기존 보수적 체결은 `--fill-model conservative`로 선택할 수 있다.
+체결 가정과 한계는 [체결 모형 설명](docs/CONSERVATIVE_REPLAY.md)을 참조한다.
 
 **표준 백테스트 진입점은 하나만 사용한다.**
 
@@ -322,3 +333,5 @@ market_trace_collection:
 실거래 루프는 후보 스캔뿐 아니라 보유·관심 종목 trace도 기록한다. 이월 포지션 청산이 실패하는 동안에도 보유 종목 trace를 남기지만 신규매수는 계속 차단한다. 전체 유니버스 스캔은 신규매수 시간과 슬롯 여유 등 기존 진입 조건을 따르므로 수집 전용 모드와 기록 빈도가 같지는 않다.
 
 **전환 전 주의:** 코드 갱신 전에 시작한 예전 Python 프로세스는 자동으로 새 모드로 전환되지 않는다. 실계좌 보유·미체결을 먼저 확인하고 기존 실행 프로세스 및 Windows 작업 스케줄러의 중복 실행 여부를 확인한 뒤, 새 버전으로 시작한다.
+
+
