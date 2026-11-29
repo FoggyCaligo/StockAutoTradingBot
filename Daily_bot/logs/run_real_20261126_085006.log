@@ -1,0 +1,115 @@
+﻿Daily slot policy active: capital-based slot limit; unused slots use 0.71%; take-profit returned slots freely refill at 0.90% before stop-buy time; stop-loss slots stay closed for 2026-11-26. restored_closed_slots=0 restored_peak_active=0
+Bot startup: dry_run=False orders_enabled=True config=D:\媛쒖씤\媛쒕컻\git\StockAutoTradingBot\Daily_bot\config\settings.yaml
+Market trace output: db=D:\媛쒖씤\媛쒕컻\git\StockAutoTradingBot\Daily_bot\bot.sqlite3 csv_dir=D:\媛쒖씤\媛쒕컻\git\StockAutoTradingBot\Daily_bot\logs
+Bot startup: authentication completed
+Bot startup: estimating initial account value
+Initial account value estimate: 1628524
+Bot startup: loading KOSPI change percent
+Bot startup: KOSPI change lookup completed value=-6.162967461241734
+Universe warm-up started
+Universe warm-up completed. prev_close_count=353 session_capital_basis=1628524 session_slot_count=3 slot_budget_per_stock=542841 position_limit=3
+Startup carryover liquidation completed. Proceeding with normal session flow.
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=2 requested_slots=3 selected_targets=2
+FILL BUY 006120 qty=8 price=61700 filled_at=2026-11-26T09:32:26 source=wait_buy_filled order_id=0112856
+Submitting limit sell for 006120: target_price=62400 stop_loss_price=0 decision_fill_price=61700 raw_fill={'rows': [{'ord_no': '0112856', 'stk_nm': 'SK?붿뒪而ㅻ쾭由?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '61700', 'ord_qty': '8', 'cntr_pric': '61700', 'cntr_qty': '8', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093226', 'stk_cd': '006120', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0112856', 'stk_nm': 'SK?붿뒪而ㅻ쾭由?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '61700', 'ord_qty': '8', 'cntr_pric': '61700', 'cntr_qty': '8', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093226', 'stk_cd': '006120', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+FILL BUY 069620 qty=5 price=94700 filled_at=2026-11-26T09:32:38 source=wait_buy_filled order_id=0113181
+Submitting limit sell for 069620: target_price=95500 stop_loss_price=0 decision_fill_price=94700 raw_fill={'rows': [{'ord_no': '0113181', 'stk_nm': '??낆젣??, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '94700', 'ord_qty': '5', 'cntr_pric': '94700', 'cntr_qty': '5', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093238', 'stk_cd': '069620', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0113181', 'stk_nm': '??낆젣??, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '94700', 'ord_qty': '5', 'cntr_pric': '94700', 'cntr_qty': '5', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093238', 'stk_cd': '069620', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+Skipping 100790 during scan due to error: Unable to parse 20hoga snapshot for 100790. Raw response: {'bid_req_base_tm': '093623', 'sel_10th_pre_req_pre': '0', 'sel_10th_pre_req': '0', 'sel_10th_pre_bid': '0', 'sel_9th_pre_req_pre': '0', 'sel_9th_pre_req': '0', 'sel_9th_pre_bid': '0', 'sel_8th_pre_req_pre': '0', 'sel_8th_pre_req': '0', 'sel_8th_pre_bid': '0', 'sel_7th_pre_req_pre': '0', 'sel_7th_pre_req': '0', 'sel_7th_pre_bid': '0', 'sel_6th_pre_req_pre': '0', 'sel_6th_pre_req': '0', 'sel_6th_pre_bid': '0', 'sel_5th_pre_req_pre': '0', 'sel_5th_pre_req': '0', 'sel_5th_pre_bid': '0', 'sel_4th_pre_req_pre': '0', 'sel_4th_pre_req': '0', 'sel_4th_pre_bid': '0', 'sel_3th_pre_req_pre': '0', 'sel_3th_pre_req': '0', 'sel_3th_pre_bid': '0', 'sel_2th_pre_req_pre': '0', 'sel_2th_pre_req': '0', 'sel_2th_pre_bid': '0', 'sel_1th_pre_req_pre': '0', 'sel_fpr_req': '0', 'sel_fpr_bid': '0', 'buy_fpr_bid': '+20050', 'buy_fpr_req': '172653', 'buy_1th_pre_req_pre': '+768', 'buy_2th_pre_bid': '+20000', 'buy_2th_pre_req': '64', 'buy_2th_pre_req_pre': '0', 'buy_3th_pre_bid': '+19990', 'buy_3th_pre_req': '11', 'buy_3th_pre_req_pre': '0', 'buy_4th_pre_bid': '0', 'buy_4th_pre_req': '0', 'buy_4th_pre_req_pre': '0', 'buy_5th_pre_bid': '0', 'buy_5th_pre_req': '0', 'buy_5th_pre_req_pre': '0', 'buy_6th_pre_bid': '0', 'buy_6th_pre_req': '0', 'buy_6th_pre_req_pre': '0', 'buy_7th_pre_bid': '0', 'buy_7th_pre_req': '0', 'buy_7th_pre_req_pre': '0', 'buy_8th_pre_bid': '0', 'buy_8th_pre_req': '0', 'buy_8th_pre_req_pre': '0', 'buy_9th_pre_bid': '0', 'buy_9th_pre_req': '0', 'buy_9th_pre_req_pre': '0', 'buy_10th_pre_bid': '0', 'buy_10th_pre_req': '0', 'buy_10th_pre_req_pre': '0', 'tot_sel_req_jub_pre': '0', 'tot_sel_req': '0', 'tot_buy_req': '172728', 'tot_buy_req_jub_pre': '+768', 'ovt_sel_req_pre': '0', 'ovt_sel_req': '0', 'ovt_buy_req': '0', 'ovt_buy_req_pre': '0', 'return_code': 0, 'return_msg': '?뺤긽?곸쑝濡?泥섎━?섏뿀?듬땲??}
+Market trace scan completed: scanned=353 calculated=352 errors=1
+Buy planning: entry_candidates=0 requested_slots=1 selected_targets=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=2 requested_slots=1 selected_targets=1
+FILL BUY 009155 qty=2 price=271000 filled_at=2026-11-26T09:39:59 source=wait_buy_filled order_id=0124460
+Submitting limit sell for 009155: target_price=273000 stop_loss_price=0 decision_fill_price=271000 raw_fill={'rows': [{'ord_no': '0124460', 'stk_nm': '?쇱꽦?꾧린??, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '271000', 'ord_qty': '2', 'cntr_pric': '271000', 'cntr_qty': '2', 'oso_qty': '0', 'tdy_trde_cmsn': '80', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093959', 'stk_cd': '009155', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0124460', 'stk_nm': '?쇱꽦?꾧린??, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '271000', 'ord_qty': '2', 'cntr_pric': '271000', 'cntr_qty': '2', 'oso_qty': '0', 'tdy_trde_cmsn': '80', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '093959', 'stk_cd': '009155', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+FILL SELL 006120 qty=8 price=62400 filled_at=2026-11-26T09:32:27 source=poll order_id=0112898
+Dynamic expected-return stop sample: 069620 current=93400 expect_price=92900 expected_return=-0.6424% threshold=-0.1000% consecutive=1/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=2 requested_slots=1 selected_targets=1
+FILL SELL 009155 qty=2 price=273000 filled_at=2026-11-26T09:40:08 source=poll order_id=0124658
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=1 requested_slots=1 selected_targets=1
+FILL BUY 159010 qty=21 price=25400 filled_at=2026-11-26T09:47:03 source=wait_buy_filled order_id=0133902
+Submitting limit sell for 159010: target_price=25600 stop_loss_price=0 decision_fill_price=25400 raw_fill={'rows': [{'ord_no': '0133902', 'stk_nm': '?꾩뒪?뚮줈', 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '25400', 'ord_qty': '21', 'cntr_pric': '25400', 'cntr_qty': '21', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '094703', 'stk_cd': '159010', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0133902', 'stk_nm': '?꾩뒪?뚮줈', 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '25400', 'ord_qty': '21', 'cntr_pric': '25400', 'cntr_qty': '21', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '094703', 'stk_cd': '159010', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+Dynamic expected-return stop sample: 069620 current=93100 expect_price=92700 expected_return=-0.5371% threshold=-0.1000% consecutive=1/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=0 requested_slots=1 selected_targets=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=0 requested_slots=1 selected_targets=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=0 requested_slots=1 selected_targets=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Buy planning: entry_candidates=1 requested_slots=1 selected_targets=1
+FILL BUY 006120 qty=8 price=62000 filled_at=2026-11-26T09:59:45 source=wait_buy_filled order_id=0146542
+Submitting limit sell for 006120: target_price=62700 stop_loss_price=0 decision_fill_price=62000 raw_fill={'rows': [{'ord_no': '0146542', 'stk_nm': 'SK?붿뒪而ㅻ쾭由?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '62200', 'ord_qty': '8', 'cntr_pric': '62000', 'cntr_qty': '8', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '095945', 'stk_cd': '006120', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0146542', 'stk_nm': 'SK?붿뒪而ㅻ쾭由?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '62200', 'ord_qty': '8', 'cntr_pric': '62000', 'cntr_qty': '8', 'oso_qty': '0', 'tdy_trde_cmsn': '70', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '095945', 'stk_cd': '006120', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+Dynamic expected-return stop sample: 069620 current=93400 expect_price=93400 expected_return=-0.1071% threshold=-0.1000% consecutive=1/3
+Dynamic expected-return stop sample: 159010 current=24700 expect_price=24550 expected_return=-0.8097% threshold=-0.1000% consecutive=1/3
+Dynamic expected-return stop sample: 159010 current=24700 expect_price=24550 expected_return=-0.8097% threshold=-0.1000% consecutive=1/3
+FILL SELL 006120 qty=1 price=62700 filled_at=2026-11-26T09:59:46 source=poll order_id=0146548
+Dynamic expected-return stop sample: 159010 current=24800 expect_price=24600 expected_return=-1.0081% threshold=-0.1000% consecutive=2/3
+Dynamic expected-return stop sample: 159010 current=24950 expect_price=24700 expected_return=-1.2024% threshold=-0.1000% consecutive=3/3
+Dynamic expected-return stop triggered: 159010 expected_return=-1.2024% threshold=-0.1000% consecutive=3 limit_price=24850
+FILL SELL 159010 qty=21 price=24850 filled_at=2026-11-26T10:14:05 source=dynamic_expect_stop order_id=0159709
+Closing one slot for the rest of 2026-11-26 after stop-loss: ticker=159010 closed_slots_today=1
+Blocking same-day re-entry after stop-loss for 159010. blocked_tickers=['159010']
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 069620 current=92500 expect_price=92400 expected_return=-0.2162% threshold=-0.1000% consecutive=1/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 069620 current=92700 expect_price=92400 expected_return=-0.4315% threshold=-0.1000% consecutive=2/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Applying stricter take-profit refill threshold: min_expected_return=0.90% candidates=3
+Using fallback expected-return threshold after prev-scan jump filter: 0.90 candidates=3
+Buy planning: entry_candidates=3 requested_slots=1 selected_targets=1
+FILL BUY 174900 qty=24 price=22600 filled_at=2026-11-26T10:38:12 source=wait_buy_filled order_id=0178495
+Submitting limit sell for 174900: target_price=22850 stop_loss_price=0 decision_fill_price=22600 raw_fill={'rows': [{'ord_no': '0178495', 'stk_nm': '?깊겢濡?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '22600', 'ord_qty': '24', 'cntr_pric': '22600', 'cntr_qty': '24', 'oso_qty': '0', 'tdy_trde_cmsn': '80', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '103812', 'stk_cd': '174900', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}], 'latest_row': {'ord_no': '0178495', 'stk_nm': '?깊겢濡?, 'io_tp_nm': '+留ㅼ닔', 'ord_pric': '22600', 'ord_qty': '24', 'cntr_pric': '22600', 'cntr_qty': '24', 'oso_qty': '0', 'tdy_trde_cmsn': '80', 'tdy_trde_tax': '0', 'ord_stt': '泥닿껐', 'trde_tp': '蹂댄넻', 'orig_ord_no': '0000000', 'ord_tm': '103812', 'stk_cd': '174900', 'stex_tp': '1', 'stex_tp_txt': 'KRX', 'sor_yn': 'N', 'stop_pric': '0'}}
+FILL SELL 006120 qty=7 price=62700 filled_at=2026-11-26T09:59:46 source=poll order_id=0146548
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 069620 current=92300 expect_price=91900 expected_return=-0.5417% threshold=-0.1000% consecutive=1/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 069620 current=92300 expect_price=92000 expected_return=-0.4334% threshold=-0.1000% consecutive=2/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 069620 current=92300 expect_price=91900 expected_return=-0.5417% threshold=-0.1000% consecutive=3/3
+Dynamic expected-return stop triggered: 069620 expected_return=-0.5417% threshold=-0.1000% consecutive=3 limit_price=92200
+FILL SELL 069620 qty=5 price=92200 filled_at=2026-11-26T11:16:48 source=dynamic_expect_stop order_id=0204255
+Closing one slot for the rest of 2026-11-26 after stop-loss: ticker=069620 closed_slots_today=2
+Blocking same-day re-entry after stop-loss for 069620. blocked_tickers=['069620', '159010']
+Dynamic expected-return stop sample: 174900 current=20850 expect_price=20650 expected_return=-1.1990% threshold=-0.1000% consecutive=1/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 174900 current=21000 expect_price=20900 expected_return=-0.7143% threshold=-0.1000% consecutive=2/3
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Market trace scan completed: scanned=353 calculated=353 errors=0
+Dynamic expected-return stop sample: 174900 current=21400 expect_price=21300 expected_return=-0.7009% threshold=-0.1000% consecutive=1/3
+Dynamic expected-return stop sample: 174900 current=21300 expect_price=21250 expected_return=-0.4695% threshold=-0.1000% consecutive=2/3
+Dynamic expected-return stop sample: 174900 current=21450 expect_price=21300 expected_return=-0.9324% threshold=-0.1000% consecutive=1/3
+Dynamic expected-return stop sample: 174900 current=21500 expect_price=21300 expected_return=-1.1628% threshold=-0.1000% consecutive=2/3
+Dynamic expected-return stop sample: 174900 current=21450 expect_price=21300 expected_return=-0.9324% threshold=-0.1000% consecutive=3/3
+Dynamic expected-return stop triggered: 174900 expected_return=-0.9324% threshold=-0.1000% consecutive=3 limit_price=21350
+FILL SELL 174900 qty=1 price=21350 filled_at=2026-11-26T11:43:24 source=dynamic_expect_stop order_id=0215955
+Closing one slot for the rest of 2026-11-26 after stop-loss: ticker=174900 closed_slots_today=3
+Blocking same-day re-entry after stop-loss for 174900. blocked_tickers=['069620', '159010', '174900']
+FILL SELL 174900 qty=23 price=21350 filled_at=2026-11-26T11:43:24 source=poll order_id=0215955
+FILL SELL 174900 qty=24 price=22850 filled_at=2026-11-26T11:44:04.032949 source=sell_reconciliation order_id=0178501
+Force sell completed. Waiting for end-of-day reconciliation.
+FILL BUY 006120 qty=8 price=61700 filled_at=2026-11-26T09:32:26 source=eod_reconciliation order_id=0112856
+FILL SELL 006120 qty=8 price=62400 filled_at=2026-11-26T09:32:27 source=eod_reconciliation order_id=0112898
+FILL BUY 069620 qty=5 price=94700 filled_at=2026-11-26T09:32:38 source=eod_reconciliation order_id=0113181
+FILL BUY 009155 qty=2 price=271000 filled_at=2026-11-26T09:39:59 source=eod_reconciliation order_id=0124460
+FILL SELL 009155 qty=2 price=273000 filled_at=2026-11-26T09:40:08 source=eod_reconciliation order_id=0124658
+FILL BUY 159010 qty=21 price=25400 filled_at=2026-11-26T09:47:03 source=eod_reconciliation order_id=0133902
+FILL BUY 006120 qty=8 price=62000 filled_at=2026-11-26T09:59:45 source=eod_reconciliation order_id=0146542
+FILL SELL 006120 qty=8 price=62700 filled_at=2026-11-26T09:59:46 source=eod_reconciliation order_id=0146548
+FILL SELL 159010 qty=21 price=24850 filled_at=2026-11-26T10:14:05 source=eod_reconciliation order_id=0159709
+FILL BUY 174900 qty=24 price=22600 filled_at=2026-11-26T10:38:12 source=eod_reconciliation order_id=0178495
+FILL SELL 069620 qty=5 price=92200 filled_at=2026-11-26T11:16:48 source=eod_reconciliation order_id=0204255
+FILL SELL 174900 qty=24 price=21350 filled_at=2026-11-26T11:43:24 source=eod_reconciliation order_id=0215955
+End-of-day reconciliation completed: broker_fills=12 updated=12
