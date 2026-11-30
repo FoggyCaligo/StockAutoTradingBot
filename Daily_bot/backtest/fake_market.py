@@ -27,6 +27,10 @@ from Daily_bot.strategy.orderbook_predictor import (
 
 
 MODEL_VERSION = 1
+DEFAULT_PASSIVE_TREND_BIAS = 0.006
+DEFAULT_FLOW_BURST_INTERVAL_TICKS = 5
+DEFAULT_FLOW_BURST_STRENGTH = 0.25
+DEFAULT_PASSIVE_FLOW_PRICE_IMPACT_BPS = 240.0
 FIELDS = [
     "session_date", "phase", "ticker", "scan_cycle_at", "selected", "reason",
     "price", "prev_close_price", "current_price", "best_bid", "best_ask",
@@ -72,6 +76,10 @@ class OrderBook:
         self.sequence = 0
         self.depth_log_bias = 0.0
         self.depth_rng = random.Random(0)
+        self.flow_tick = 0
+        self.flow_burst_bias = 0.0
+        self.flow_reference_bps = 0.0
+        self.flow_rng = random.Random(0)
         self.auction = None
 
     def submit(self, side: str, quantity: int, price: int | None = None) -> list[Execution]:
@@ -139,13 +147,18 @@ class MarketConfig:
     start_date: str = "2026-11-23"
     stocks: int = 0  # 0 = seeded independent 5..10 count per synthetic session
     ticks_per_day: int = 22800  # legacy/ordinary-bull defaults; Korean preset overrides cadence
-    x: float = 100.0  # reference slope: basis points per session, may be negative
+    x: float = 100.0  # legacy/explicit reference slope, basis points per session
     n: float = 1.0  # reference change scale, basis points
     a: float = 5.0  # hourly slope magnitude a*n..b*n basis points/hour
     b: float = 20.0
     c: float = 0.1  # independent signed tick change c*n..d*n basis points/tick
     d: float = 1.0
-    base_quantity: int = 100
+    base_quantity: int = 100  # base passive quantity at the 1-second cadence
+    # +b => bid additions * (1+b), ask additions * (1-b); -b reverses it.
+    passive_trend_bias: float = 0.0
+    flow_burst_interval_ticks: int = 1
+    flow_burst_strength: float = 0.0
+    passive_flow_price_impact_bps: float = 0.0
     cancellation_probability: float = .45
     market_order_scale: float = 4.0
     scan_interval_seconds: float = 60.0
@@ -160,6 +173,16 @@ class MarketConfig:
     session_seconds: int = 22800
     include_session_end: bool = False
     initial_price_samples: tuple[int, ...] = ()  # optional observed training cross-section
+
+    @property
+    def step_seconds(self) -> float:
+        intervals = self.ticks_per_day - int(self.include_session_end)
+        return self.session_seconds / intervals
+
+    @property
+    def passive_quantity_multiplier(self) -> float:
+        # Coarser steps batch the 1-second supply into one submission per level.
+        return max(1.0, self.step_seconds)
 
     def validate(self) -> None:
         if self.profile not in {"legacy", "ordinary-bull", "korean"}:
@@ -176,12 +199,24 @@ class MarketConfig:
         if any(not math.isfinite(v) for v in (self.x, self.n, self.a, self.b, self.c, self.d,
                                               self.scan_interval_seconds, self.cancellation_probability,
                                               self.market_order_scale, self.market_order_probability,
-                                              self.depth_imbalance_sigma, self.depth_imbalance_persistence)):
+                                              self.depth_imbalance_sigma, self.depth_imbalance_persistence,
+                                              self.passive_trend_bias, self.flow_burst_strength,
+                                              self.passive_flow_price_impact_bps)):
             raise ValueError("parameters must be finite")
         if self.x <= -10000 or self.n < 0 or not 0 <= self.a <= self.b or not 0 <= self.c <= self.d:
             raise ValueError("x > -10000 bps; n >= 0; 0 <= a <= b; 0 <= c <= d")
         if self.base_quantity <= 0 or not 0 <= self.cancellation_probability <= 1:
             raise ValueError("base_quantity > 0; cancellation_probability in [0,1]")
+        if not -1 < self.passive_trend_bias < 1:
+            raise ValueError("passive_trend_bias must be in (-1, 1)")
+        if type(self.flow_burst_interval_ticks) is not int or self.flow_burst_interval_ticks < 1:
+            raise ValueError("flow_burst_interval_ticks must be a positive integer")
+        if not 0 <= self.flow_burst_strength < 1:
+            raise ValueError("flow_burst_strength must be in [0, 1)")
+        if abs(self.passive_trend_bias) + self.flow_burst_strength >= 1:
+            raise ValueError("trend bias plus burst strength must keep both side multipliers positive")
+        if self.passive_flow_price_impact_bps < 0:
+            raise ValueError("passive_flow_price_impact_bps must be non-negative")
         if self.market_order_scale < 0 or self.scan_interval_seconds <= 0:
             raise ValueError("market_order_scale >= 0; scan_interval_seconds > 0")
         if not 0 <= self.market_order_probability <= 1:
@@ -199,11 +234,17 @@ class MarketConfig:
 def ordinary_bull_config(**overrides) -> MarketConfig:
     """Approximate moderate uptrend; measured quote targets, not a fitted tick tape.
 
-    +7bp/session is approximately +19.3% over 252 sessions. n=1.6 gives
-    approximately 1.47% reference tick-noise SD over 22,800 one-second steps.
+    The passive bid/ask addition ratio targets the prior +7bp/session scenario,
+    approximately +19.3% over 252 sessions. n=1.6 gives approximately 1.47%
+    reference tick-noise SD over 22,800 one-second steps.
     These are scenario design targets, not forecasts or guaranteed returns.
     """
-    cfg = MarketConfig(profile="ordinary-bull", x=7.0, n=1.6, a=1.0, b=3.0, base_quantity=15,
+    cfg = MarketConfig(profile="ordinary-bull", stocks=20, x=0.0, n=1.6, a=1.0, b=3.0,
+                       base_quantity=15,
+                       passive_trend_bias=DEFAULT_PASSIVE_TREND_BIAS,
+                       flow_burst_interval_ticks=DEFAULT_FLOW_BURST_INTERVAL_TICKS,
+                       flow_burst_strength=DEFAULT_FLOW_BURST_STRENGTH,
+                       passive_flow_price_impact_bps=DEFAULT_PASSIVE_FLOW_PRICE_IMPACT_BPS,
                        cancellation_probability=.20, market_order_scale=1.0,
                        market_order_probability=.50, max_market_order_levels=1)
     return replace(cfg, **overrides)
@@ -212,10 +253,10 @@ def ordinary_bull_config(**overrides) -> MarketConfig:
 def korean_config(**overrides) -> MarketConfig:
     """Observed-stock volatility/depth preset; scenario assumptions stay explicit."""
     root = Path(__file__).with_name('calibration')
-    vol = json.loads((root/'korean_volatility_20261128.json').read_text())
+    vol = json.loads((root/'korean_execution_volatility_20261130.json').read_text(encoding='utf-8'))
     depth = json.loads((root/'depth_dispersion_20260910.json').read_text())
     cfg = replace(ordinary_bull_config(), profile='korean', n=vol['reference_n'],
-        stocks=10, ticks_per_day=2341, session_seconds=23400, include_session_end=True,
+        stocks=20, ticks_per_day=2341, session_seconds=23400, include_session_end=True,
         depth_imbalance_sigma=depth['depth_imbalance_sigma'],
         depth_imbalance_persistence=depth['depth_imbalance_persistence'],
         initial_price_samples=tuple(depth['initial_price_samples']))
@@ -247,11 +288,25 @@ def _quote_prices(book: OrderBook, depth: int = 10, reference: float | None = No
     return bids, asks
 
 
-def advance_book(book: OrderBook, reference: float, rng: random.Random, cfg: MarketConfig) -> list[Execution]:
+def advance_flow_bias(book: OrderBook, cfg: MarketConfig) -> None:
+    if cfg.flow_burst_strength:
+        if book.flow_tick % cfg.flow_burst_interval_ticks == 0:
+            book.flow_burst_bias = signed_uniform(
+                book.flow_rng, cfg.flow_burst_strength * .5, cfg.flow_burst_strength
+            )
+    else:
+        book.flow_burst_bias = 0.0
+    book.flow_tick += 1
+
+
+def advance_book(book: OrderBook, reference: float, rng: random.Random, cfg: MarketConfig, *,
+                 flow_already_advanced: bool = False) -> list[Execution]:
+    if not flow_already_advanced:
+        advance_flow_bias(book, cfg)
     gap_ticks = (reference - book.last_price) / tick_size(book.last_price)
     pressure = math.tanh(gap_ticks / 3)
     if cfg.depth_imbalance_sigma:
-        rho = cfg.depth_imbalance_persistence ** (cfg.session_seconds / (cfg.ticks_per_day - int(cfg.include_session_end)))
+        rho = cfg.depth_imbalance_persistence ** cfg.step_seconds
         book.depth_log_bias = (rho * book.depth_log_bias
             + math.sqrt(1 - rho * rho) * cfg.depth_imbalance_sigma * book.depth_rng.gauss(0, 1))
     else:
@@ -270,10 +325,14 @@ def advance_book(book: OrderBook, reference: float, rng: random.Random, cfg: Mar
     submissions = [("buy", p) for p in bids] + [("sell", p) for p in asks]
     rng.shuffle(submissions)  # no deterministic buy-first ordering
     fills = []
+    passive_base_quantity = cfg.base_quantity * cfg.passive_quantity_multiplier
     for side, price in submissions:
         bias = pressure if side == "buy" else -pressure
         liquidity_bias = book.depth_log_bias / 2 * (1 if side == 'buy' else -1)
-        quantity = max(1, int(cfg.base_quantity * rng.uniform(.2, 1.8) * math.exp(bias + liquidity_bias)))
+        signed_supply_bias = cfg.passive_trend_bias + book.flow_burst_bias
+        trend_multiplier = 1 + (signed_supply_bias if side == "buy" else -signed_supply_bias)
+        quantity = max(1, int(passive_base_quantity * trend_multiplier * rng.uniform(.2, 1.8)
+                              * math.exp(bias + liquidity_bias)))
         fills.extend(book.submit(side, quantity, price))
     # Independently sampled aggressive orders consume actual resting liquidity.
     aggressors = ["buy", "sell"]
@@ -324,16 +383,40 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
     previous = {f"FAKE{i + 1:02d}": floor_price(initial_prices[i % len(initial_prices)])
                 for i in range(pool_size)}
     current_day = date.fromisoformat(cfg.start_date)
-    if cfg.profile == "korean" or reference_paths is not None:
+    if cfg.passive_trend_bias or cfg.flow_burst_strength:
+        version = 7 if cfg.auction_vi else 6
+    elif cfg.profile == "korean" or reference_paths is not None:
         version = 5 if cfg.auction_vi else 4
     elif cfg.depth_imbalance_sigma or cfg.initial_price_samples:
         version = 3
     else:
         version = 2 if cfg.profile != 'legacy' else MODEL_VERSION
+    dt = cfg.step_seconds
     manifest = {"model_version": version,
                 "synthetic": True, "config": asdict(cfg),
+                "passive_quantity_multiplier": cfg.passive_quantity_multiplier,
+                "passive_trend": {
+                    "bias": cfg.passive_trend_bias,
+                    "buy_multiplier": 1 + cfg.passive_trend_bias,
+                    "sell_multiplier": 1 - cfg.passive_trend_bias,
+                    "buy_to_sell_addition_ratio": ((1 + cfg.passive_trend_bias)
+                                                   / (1 - cfg.passive_trend_bias)),
+                },
+                "flow_bursts": {
+                    "interval_ticks": cfg.flow_burst_interval_ticks,
+                    "interval_seconds": cfg.flow_burst_interval_ticks * dt,
+                    "max_abs_bias": cfg.flow_burst_strength,
+                    "sampled_abs_bias_range": [cfg.flow_burst_strength * .5,
+                                                cfg.flow_burst_strength],
+                },
+                "passive_flow_price_impact": {
+                    "price_impact_bps_at_full_session_bias": cfg.passive_flow_price_impact_bps,
+                    "latent_reference_drift_bps_per_session": (
+                        cfg.passive_trend_bias * cfg.passive_flow_price_impact_bps),
+                },
                 "session": {"timezone": "Asia/Seoul", "start": "09:00:00",
                             "seconds": cfg.session_seconds, "include_end": cfg.include_session_end,
+                            "step_seconds": dt,
                             "calendar": "weekdays, holidays ignored"},
                 "limitations": ["opening reference assumed; IPO/CB/halts and exchange edge-case allocations not modeled",
                                 "volatility and depth partly calibrated on selected stocks; other dynamics are assumptions",
@@ -356,6 +439,8 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
         for ticker, book in books.items():
             book.depth_rng = random.Random(int.from_bytes(hashlib.sha256(
                 f'depth-shock:{cfg.seed}:{current_day}:{ticker}'.encode()).digest()[:8], 'big'))
+            book.flow_rng = random.Random(int.from_bytes(hashlib.sha256(
+                f'flow-burst:{cfg.seed}:{current_day}:{ticker}'.encode()).digest()[:8], 'big'))
         if cfg.auction_vi:
             from Daily_bot.backtest.auction import AuctionRules
             for ticker,book in books.items():
@@ -373,7 +458,6 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
         date_suffix = f'{current_day.year:04d}{current_day.month:02d}{current_day.day:02d}'
         path = out_dir / f"fake_market_traces_{date_suffix}.csv"
         start = datetime.combine(current_day, time(9))
-        dt = cfg.session_seconds / (cfg.ticks_per_day - int(cfg.include_session_end))
         scan_bucket = -1
         with path.open("w", encoding="utf-8-sig", newline="") as fp:
             writer = csv.DictWriter(fp, fieldnames=FIELDS)
@@ -391,6 +475,7 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
                 stamp = now.isoformat(sep=" ", timespec="microseconds")
                 for ticker in simulated_tickers:
                     book = books[ticker]
+                    advance_flow_bias(book, cfg)
                     if supplied is not None:
                         reference = float(supplied[ticker][min(index,cfg.ticks_per_day-1)])
                     else:
@@ -402,11 +487,16 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
                             noise[ticker] += hourly[ticker, hour] * dt / 3600
                             scale = math.sqrt(dt) if cfg.profile != "legacy" else 1.0
                             noise[ticker] += signed_uniform(ref_rng, cfg.c, cfg.d) * cfg.n * scale
-                        reference = previous[ticker] * (1 + (cfg.x * elapsed / cfg.session_seconds + noise[ticker]) / 10000)
+                            signed_supply_bias = cfg.passive_trend_bias + book.flow_burst_bias
+                            book.flow_reference_bps += (signed_supply_bias
+                                * cfg.passive_flow_price_impact_bps * dt / cfg.session_seconds)
+                        reference = previous[ticker] * (1 + (cfg.x * elapsed / cfg.session_seconds
+                                                             + book.flow_reference_bps
+                                                             + noise[ticker]) / 10000)
                     reference = max(book.lower, min(book.upper, reference))
                     if book.auction:
                         book.auction.begin_tick(elapsed)
-                    fills = (advance_book(book, reference, rng, cfg)
+                    fills = (advance_book(book, reference, rng, cfg, flow_already_advanced=True)
                              if not book.auction or book.auction.mode!='closed' else [])
                     if book.auction:
                         fills += book.auction.finish_tick()
@@ -418,6 +508,11 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
                         raw.update(model_version=version, market_profile=cfg.profile)
                     if cfg.depth_imbalance_sigma:
                         raw['passive_depth_log_bias'] = book.depth_log_bias
+                    if cfg.passive_trend_bias or cfg.flow_burst_strength:
+                        raw.update(passive_trend_bias=cfg.passive_trend_bias,
+                                   passive_flow_burst_bias=book.flow_burst_bias,
+                                   passive_flow_total_bias=(cfg.passive_trend_bias
+                                                            + book.flow_burst_bias))
                     bids, asks = book.snapshot("buy"), book.snapshot("sell")
                     snapshot = HogaSnapshot(ticker, book.last_price,
                                             [HogaLevel(*v) for v in bids], [HogaLevel(*v) for v in asks])
@@ -481,13 +576,21 @@ def add_market_arguments(parser: argparse.ArgumentParser) -> None:
         ("start-date", "2026-11-23", str, "first date (KST)"),
         ("stocks", 0, int, "0=random 5..10 per day, or fixed 5..20"),
         ("ticks-per-day", 22800, int, "snapshots/stock/day; Korean default 2341 (10s), other profiles 22800 (1s)"),
-        ("x", 100., float, "reference slope in bps/session (negative=down)"),
+        ("x", 100., float, "legacy/explicit reference slope in bps/session (negative=down)"),
         ("n", 1., float, "reference change scale in bps"),
         ("a", 5., float, "hourly magnitude lower multiplier"),
         ("b", 20., float, "hourly magnitude upper multiplier"),
         ("c", .1, float, "tick magnitude lower multiplier"),
         ("d", 1., float, "tick magnitude upper multiplier"),
-        ("base-quantity", 100, int, "base shares per passive order"),
+        ("base-quantity", 100, int, "base shares per passive order at 1-second cadence"),
+        ("passive-trend-bias", 0., float,
+         "signed passive supply tilt: +b uses bid*(1+b), ask*(1-b); negative reverses"),
+        ("flow-burst-interval-ticks", 1, int,
+         "ticks between one-sided random passive-flow bias redraws"),
+        ("flow-burst-strength", 0., float,
+         "maximum absolute short-flow bias; sampled magnitude is 50-100% of this value"),
+        ("passive-flow-price-impact-bps", 0., float,
+         "full-session reference impact in bps at a hypothetical signed flow bias of 1"),
         ("cancellation-probability", .45, float, "independent cancellation probability per level"),
         ("market-order-scale", 4., float, "aggressive order size multiplier"),
         ("market-order-probability", 1., float, "per-side aggressive order arrival probability per tick"),
@@ -496,7 +599,10 @@ def add_market_arguments(parser: argparse.ArgumentParser) -> None:
         ("depth-imbalance-sigma", 0., float, "passive-depth log-ratio SD; Korean preset calibrated, other profiles off"),
         ("depth-imbalance-persistence", .995, float, "depth-shock AR correlation per simulated second"),
     ]:
-        profiled = {"stocks", "ticks-per-day", "x", "n", "a", "b", "c", "d", "base-quantity", "cancellation-probability",
+        profiled = {"stocks", "ticks-per-day", "x", "n", "a", "b", "c", "d", "base-quantity",
+                    "passive-trend-bias", "flow-burst-interval-ticks", "flow-burst-strength",
+                    "passive-flow-price-impact-bps",
+                    "cancellation-probability",
                     "market-order-scale", "market-order-probability", "max-market-order-levels",
                     "depth-imbalance-sigma", "depth-imbalance-persistence"}
         parser.add_argument("--fake-" + name, default=None if name in profiled else default,

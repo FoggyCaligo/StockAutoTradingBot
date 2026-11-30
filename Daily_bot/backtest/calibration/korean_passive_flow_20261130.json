@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "calibrated_at": "2026-11-30",
+  "purpose": "Replace the ordinary/Korean default direct x slope with a passive bid/ask addition ratio while retaining the prior approximately +7 bps/session scenario drift.",
+  "method": "Paired synthetic comparison with identical seed, volatility draws and five-tick flow bursts; no strategy returns or trade-count target was used.",
+  "sample": {
+    "seed": 744,
+    "sessions": 5,
+    "stocks_per_session": 10,
+    "paired_stock_sessions": 50,
+    "flow_burst_interval_ticks": 5,
+    "flow_burst_strength": 0.25,
+    "passive_flow_price_impact_bps": 240.0
+  },
+  "candidates": [
+    {"passive_trend_bias": 0.006, "paired_close_delta_mean_bps": 7.39},
+    {"passive_trend_bias": 0.007, "paired_close_delta_mean_bps": 8.89},
+    {"passive_trend_bias": 0.01, "paired_close_delta_mean_bps": 10.12},
+    {"passive_trend_bias": 0.03, "paired_close_delta_mean_bps": 21.97}
+  ],
+  "selected": {
+    "passive_trend_bias": 0.006,
+    "bid_addition_multiplier": 1.006,
+    "ask_addition_multiplier": 0.994,
+    "bid_to_ask_addition_ratio": 1.0120724346,
+    "paired_close_delta_mean_bps": 7.39
+  },
+  "limitations": [
+    "The +7 bps target preserves a synthetic scenario assumption; it is not a forecast.",
+    "Five sessions and ten synthetic stocks per session are a small calibration sample.",
+    "Price ticks make the realized response nonlinear, especially at low-priced stocks.",
+    "The short flow burst is a model assumption and was not fitted to strategy profit or trade count."
+  ]
+}

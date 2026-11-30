@@ -163,7 +163,7 @@ Windows 작업 스케줄러의 `StockAutoTradingBot-PushMarketTrace`는 매일 1
 
 ## 가상 호가 시장 백테스트
 
-표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 관측 변동성·가격대·잔량 분산을 반영한 `korean` 프로필이다. [한국장 보정과 새 6개월 자료](docs/KOREAN_VOLATILITY_20261128.md)를 참조한다. 이전 모형은 `--fake-profile ordinary-bull` 또는 `--fake-profile legacy`로 선택한다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), `x/n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
+표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 20종목과 관측 변동성·가격대·잔량 분산을 반영한 `korean` 프로필이다. [한국장 보정과 새 6개월 자료](docs/KOREAN_VOLATILITY_20261128.md)를 참조한다. 이전 모형은 `--fake-profile ordinary-bull` 또는 `--fake-profile legacy`로 선택한다. 장기 방향은 매수·매도 호가 추가량 비율로 만들고, 별도의 큰 한쪽 수급 편향을 5틱마다 다시 뽑는다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), 수급 편향·`n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
 
 ## 현재 전략과 맞춘 백테스트
 
