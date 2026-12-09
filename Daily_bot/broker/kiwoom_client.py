@@ -52,6 +52,7 @@ class KiwoomClient:
         self._limiter = RateLimiter(min(5, int(os.getenv("KIWOOM_RATE_LIMIT_PER_SECOND", "5"))))
         self._is_mock_server = urlparse(self.base_url).hostname == "mockapi.kiwoom.com"
         self._last_tr_request_at: dict[str, float] = {}
+        self._last_market_request_at: float | None = None
         self._last_orderable_cash_log_signature = ""
         self.is_real_trade = (
             self._parse_bool_env("is_real_trade", default=False)
@@ -184,8 +185,16 @@ class KiwoomClient:
             interval = 1.0 if self._is_mock_server or api_id == self.TR_KT00018_POSITIONS else 0.0
             previous = self._last_tr_request_at.get(api_id)
             not_before = previous + interval if previous is not None and interval else None
+            # Temporary Kiwoom domestic quote/chart cap (2026-12-09).
+            market_request = path in {self.DOMESTIC_MARKET_COND_PATH, "/api/dostk/chart"} or api_id == self.TR_KA10004_HOGA
+            if market_request and self._last_market_request_at is not None:
+                market_ready = self._last_market_request_at + 0.35
+                not_before = max(not_before or 0.0, market_ready)
             self._limiter.wait(not_before=not_before)
-            self._last_tr_request_at[api_id] = time.monotonic()
+            requested_at = time.monotonic()
+            self._last_tr_request_at[api_id] = requested_at
+            if market_request:
+                self._last_market_request_at = requested_at
             try:
                 response = self.session.request(
                     method,
