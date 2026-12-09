@@ -75,3 +75,18 @@ def test_direct_main_without_trade_permission_uses_collector(monkeypatch):
     monkeypatch.setattr(main, "Recorder", Mock(side_effect=AssertionError("Trading startup")))
     main.run("settings.yaml")
     collect.assert_called_once_with("settings.yaml", dry_run=False)
+
+
+@pytest.mark.parametrize("provider", ["kiwoom", "toss"])
+@pytest.mark.parametrize("value,expected", [(None, True), ("true", True), ("false", False), ("", False), ("invalid", False)])
+def test_live_default_and_explicit_override(monkeypatch, provider, value, expected):
+    monkeypatch.setenv("BROKER_PROVIDER", provider)
+    monkeypatch.setattr("Daily_bot.broker.factory.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr("Daily_bot.broker.kiwoom_client.load_dotenv", lambda *a, **k: None)
+    if value is None:
+        monkeypatch.delenv("is_real_trade", raising=False)
+    else:
+        monkeypatch.setenv("is_real_trade", value)
+    assert main.build_client(False).is_real_trade is expected
+    assert main.build_client(False, enable_trading=False).is_real_trade is False
+    assert main.build_client(True, enable_trading=True).is_real_trade is False

@@ -34,7 +34,7 @@ class TossClient:
         self.client_id = os.getenv("TOSS_CLIENT_ID", "")
         self.client_secret = os.getenv("TOSS_CLIENT_SECRET", "")
         self.account_seq = os.getenv("TOSS_ACCOUNT_SEQ", "")
-        self.is_real_trade = (os.getenv("is_real_trade", "").lower().strip() in
+        self.is_real_trade = (os.getenv("is_real_trade", "true").lower().strip() in
                               {"1", "true", "yes", "y", "on"} if is_real_trade is None else is_real_trade)
         self.session = requests.Session()
         self.access_token = None
