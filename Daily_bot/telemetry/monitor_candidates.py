@@ -13,8 +13,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from dotenv import load_dotenv
 
-from Daily_bot.broker.kiwoom_client import KiwoomClient
-from Daily_bot.broker.mock_client import MockKiwoomClient
+from Daily_bot.broker.factory import build_broker, resolve_provider, storage_paths
 from Daily_bot.storage.db import Recorder
 from Daily_bot.strategy.signal import calc_expected_return, final_filter, get_candidates_top
 from Daily_bot.strategy.universe import UniverseConfig, get_candidates, get_kospi_change_percent
@@ -25,7 +24,7 @@ load_dotenv()
 
 
 def build_client(dry_run: bool):
-    return MockKiwoomClient() if dry_run else KiwoomClient()
+    return build_broker(dry_run, enable_trading=False)
 
 
 def build_universe_config(cfg: dict) -> UniverseConfig:
@@ -111,7 +110,9 @@ def run(cfg_path: str, dry_run_override: bool | None = None) -> None:
     cfg = load_yaml(cfg_path)
     dry_run = cfg["risk"]["dry_run"] if dry_run_override is None else dry_run_override
     client = build_client(dry_run)
-    recorder = Recorder(Path("bot.sqlite3"))
+    db_path, log_dir = storage_paths(resolve_provider(dry_run), ROOT / "bot.sqlite3", ROOT / "logs")
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    recorder = Recorder(db_path, log_dir=log_dir)
     client.auth()
     prev_close_prices = record_session_prev_close_prices(recorder, cfg)
 

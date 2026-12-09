@@ -15,8 +15,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from dotenv import load_dotenv
 
-from Daily_bot.broker.kiwoom_client import KiwoomClient
-from Daily_bot.broker.mock_client import MockKiwoomClient
+from Daily_bot.broker.factory import build_broker, resolve_provider, storage_paths
 from Daily_bot.models import BotState, Candidate, Fill
 from Daily_bot.risk.force_sell import force_sell
 from Daily_bot.risk.guards import calc_order_quantity, has_open_orders, has_position, select_affordable_targets
@@ -42,7 +41,7 @@ load_dotenv()
 
 
 def build_client(dry_run: bool, *, enable_trading: bool | None = None):
-    return MockKiwoomClient() if dry_run else KiwoomClient(is_real_trade=enable_trading)
+    return build_broker(dry_run, enable_trading=enable_trading)
 
 
 def build_universe_config(cfg: dict) -> UniverseConfig:
@@ -1291,7 +1290,7 @@ def activate_buy(
             recorder.save_order(buy_order)
             remaining_cash -= estimated_cost
 
-            if isinstance(client, KiwoomClient) and client.is_real_trade and buy_order.order_id:
+            if getattr(client, "is_real_trade", False) and buy_order.order_id:
                 def record_order_quote():
                     trace_buy_order_quote(client, recorder, candidate, buy_order, submitted_at, cfg["strategy"])
 
@@ -1376,14 +1375,18 @@ def run(
 ) -> None:
     cfg = load_yaml(cfg_path)
     dry_run = cfg["risk"]["dry_run"] if dry_run_override is None else dry_run_override
+    provider = resolve_provider(dry_run)
+    dry_run = provider == "mock"
     client = build_client(dry_run, enable_trading=enable_trading)
     if not dry_run and not client.is_real_trade:
         from Daily_bot.market_trace_collector import run as run_quote_collector
         run_quote_collector(cfg_path, dry_run=False)
         return
-    recorder = Recorder(BOT_DB_PATH, log_dir=BOT_LOG_DIR)
+    db_path, log_dir = storage_paths(provider, BOT_DB_PATH, BOT_LOG_DIR)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    recorder = Recorder(db_path, log_dir=log_dir)
     print(f"Bot startup: dry_run={dry_run} orders_enabled={getattr(client, 'is_real_trade', False)} config={cfg_path}")
-    print(f"Market trace output: db={BOT_DB_PATH} csv_dir={BOT_LOG_DIR}", flush=True)
+    print(f"Market trace output: db={db_path} csv_dir={log_dir}", flush=True)
     while not _authenticate_client_safely(client):
         time.sleep(5)
     print("Bot startup: authentication completed")
@@ -1689,7 +1692,7 @@ def parse_args():
     parser.add_argument("--config", default=str(ROOT / "config/settings.yaml"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Use mock broker and do not send real orders")
-    mode.add_argument("--real", action="store_true", help="Use Kiwoom; order permission otherwise follows is_real_trade")
+    mode.add_argument("--real", action="store_true", help="Use selected broker; order permission otherwise follows is_real_trade")
     parser.add_argument("--enable-trading", action="store_true", help="With --real, explicitly enable broker orders for this process")
     args = parser.parse_args()
     if args.enable_trading and not args.real:
