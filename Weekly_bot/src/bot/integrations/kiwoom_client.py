@@ -45,6 +45,7 @@ class KiwoomClient:
         self.session = requests.Session()
         self._limiter = RateLimiter(int(os.getenv("KIWOOM_RATE_LIMIT_PER_SECOND", "5")))
         self._last_cash_basis_log_signature = ""
+        self._last_market_request_at: float | None = None
 
     def auth(self) -> str:
         if not self.app_key or not self.app_secret:
@@ -84,6 +85,17 @@ class KiwoomClient:
             "next-key": next_key,
         }
 
+    def _wait_request(self, path: str, api_id: str) -> None:
+        # Temporary domestic quote/chart cap; leave order cadence unchanged.
+        market_request = path in {self.DOMESTIC_MARKET_COND_PATH, "/api/dostk/chart"} or api_id == self.TR_KA10004_HOGA
+        if market_request and self._last_market_request_at is not None:
+            delay = self._last_market_request_at + 0.35 - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+        self._limiter.wait()
+        if market_request:
+            self._last_market_request_at = time.monotonic()
+
     def _request(
         self,
         method: str,
@@ -94,7 +106,7 @@ class KiwoomClient:
         cont_yn: str = "N",
         next_key: str = "",
     ) -> dict[str, Any]:
-        self._limiter.wait()
+        self._wait_request(path, api_id)
         url = self._build_url(path)
         response = self.session.request(
             method,
@@ -117,7 +129,7 @@ class KiwoomClient:
         cont_yn: str = "N",
         next_key: str = "",
     ) -> requests.Response:
-        self._limiter.wait()
+        self._wait_request(path, api_id)
         url = self._build_url(path)
         response = self.session.request(
             method,

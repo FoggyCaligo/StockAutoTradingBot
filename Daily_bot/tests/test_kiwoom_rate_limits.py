@@ -60,11 +60,24 @@ def test_mock_server_limits_each_tr_without_delaying_other_trs_to_one_second(mon
     assert [at for _, at, _ in calls] == pytest.approx([100.0, 100.2, 101.0, 101.2])
 
 
-def test_regular_live_tr_retains_five_per_second(monkeypatch):
+def test_live_hoga_is_limited_to_three_per_second(monkeypatch):
     client, calls = _clocked_client(monkeypatch)
     for _ in range(3):
         client._request("POST", "/api/test", api_id="ka10004")
-    assert [at for _, at, _ in calls] == pytest.approx([100.0, 100.2, 100.4])
+    assert [at for _, at, _ in calls] == pytest.approx([100.0, 100.35, 100.70])
+
+
+def test_market_categories_share_limit_but_orders_keep_global_cadence(monkeypatch):
+    client, calls = _clocked_client(monkeypatch)
+    for path, api_id in [
+        ("/api/dostk/mrkcond", "ka10004"),
+        ("/api/dostk/chart", "ka10081"),
+        ("/api/dostk/ordr", "kt10000"),
+        ("/api/dostk/ordr", "kt10001"),
+        ("/api/dostk/mrkcond", "ka10004"),
+    ]:
+        client._request("POST", path, api_id=api_id)
+    assert [at for _, at, _ in calls] == pytest.approx([100.0, 100.35, 100.55, 100.75, 100.95])
 
 
 def test_environment_cannot_raise_global_limit_above_policy(monkeypatch):
