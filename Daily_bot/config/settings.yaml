@@ -68,7 +68,7 @@ risk:
 # - Risk: no intraday fixed stop-loss, force sell at 15:15, daily loss limit 10%
 
 api:
-  quote_rate_limit_per_second: 5
+  quote_rate_limit_per_second: 3
   order_rate_limit_per_second: 5
 
 accounting:

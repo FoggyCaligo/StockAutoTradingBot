@@ -21,3 +21,8 @@ Daily_bot/backtest/results/fake_market/
 # Generated market datasets are disposable outputs, never source assets.
 Daily_bot/data/fake_market/
 __pycache__/
+
+# Isolated broker runtime files
+Daily_bot/broker_state/
+Daily_bot/logs/toss/
+Daily_bot/logs/mock/

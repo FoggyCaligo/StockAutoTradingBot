@@ -53,7 +53,9 @@ def run(cfg_path: str, *, dry_run: bool = False) -> None:
     client = bot_main.build_client(dry_run, enable_trading=False)
     if getattr(client, "is_real_trade", False):
         raise RuntimeError("Quote-only collector requires is_real_trade=false")
-    recorder = Recorder(bot_main.BOT_DB_PATH, log_dir=bot_main.BOT_LOG_DIR)
+    db_path, log_dir = bot_main.storage_paths(bot_main.resolve_provider(dry_run), bot_main.BOT_DB_PATH, bot_main.BOT_LOG_DIR)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    recorder = Recorder(db_path, log_dir=log_dir)
     if not recorder._db_enabled or not recorder._csv_enabled:
         raise RuntimeError("Market trace recorder initialization failed")
     print("Quote-only market trace mode: trade/order/cancel/force-sell APIs disabled", flush=True)
