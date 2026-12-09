@@ -55,7 +55,7 @@ class KiwoomClient:
         self._last_market_request_at: float | None = None
         self._last_orderable_cash_log_signature = ""
         self.is_real_trade = (
-            self._parse_bool_env("is_real_trade", default=False)
+            self._parse_bool_env("is_real_trade", default=True)
             if is_real_trade is None else is_real_trade
         )
 
@@ -69,8 +69,8 @@ class KiwoomClient:
             return True
         if normalized in {"0", "false", "no", "n", "off", ""}:
             return False
-        print(f"Invalid {name}={raw!r}; using default {default}.")
-        return default
+        print(f"Invalid {name}={raw!r}; disabling trade.")
+        return False
 
     def _trade_blocked_order(self, ticker: str, side: str, quantity: int, price: int | None = None) -> OrderResult:
         order_id = f"BLOCKED-{side}-{ticker}-{int(time.time() * 1000)}"
