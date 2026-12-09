@@ -52,7 +52,8 @@ def test_korean_session_end_archive_and_execution_invariants(tmp_path):
 
 
 def test_mixed_reference_continuity_endpoints_and_fixed_volatility_scaling():
-    cfg=korean_config(seed=20261128,start_date='0001-01-01',days=130,ticks_per_day=25)
+    # The archived mixed scenario intentionally remains the original 10-stock fixture.
+    cfg=korean_config(seed=20261128,start_date='0001-01-01',days=130,stocks=10,ticks_per_day=25)
     paths,scenario=reference_scenario(cfg)
     assert len(paths)==130
     days=sorted(paths)

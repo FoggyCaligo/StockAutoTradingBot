@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "reference_n": 5.9,
+  "previous_reference_n": 4.292969240786431,
+  "observation_window_kst": [
+    "09:30",
+    "11:30"
+  ],
+  "horizons_seconds": [
+    60,
+    300,
+    900
+  ],
+  "actual_observation_date_range": [
+    "2026-06-10",
+    "2026-11-27"
+  ],
+  "excluded_actual_dates": [
+    "2026-09-03",
+    "2026-09-04"
+  ],
+  "actual_observations": [
+    2654,
+    8616,
+    10731
+  ],
+  "actual_sd_pct": [
+    0.25115122423284286,
+    0.5724507399698927,
+    0.9263748079790675
+  ],
+  "selection_metric": "Equal-weight RMS percentage-point error of simulated-to-observed volatility ratios from 100%.",
+  "fit": {
+    "seed": 42,
+    "sessions": 8,
+    "stocks_per_session": 10,
+    "step_seconds": 10,
+    "passive_quantity_multiplier": 10,
+    "simulated_sd_pct": [
+      0.23018367068103177,
+      0.559028335375938,
+      0.9859751338449291
+    ],
+    "volatility_ratio_pct": [
+      91.65142291626975,
+      97.65527343109721,
+      106.43371617540882
+    ],
+    "rms_error_pp": 6.234024538279734
+  },
+  "candidate_rms_error_pp": {
+    "5.35": 11.0694,
+    "5.55": 8.819,
+    "5.70": 7.5861,
+    "5.85": 6.7068,
+    "5.88": 6.7626,
+    "5.90": 6.234,
+    "5.91": 6.3132,
+    "5.92": 6.4201,
+    "5.93": 6.3883,
+    "5.94": 6.6282,
+    "5.96": 6.5102,
+    "6.00": 6.7786,
+    "6.05": 6.698
+  }
+}

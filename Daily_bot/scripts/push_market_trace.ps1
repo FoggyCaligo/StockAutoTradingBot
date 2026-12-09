@@ -5,7 +5,11 @@ Set-Location -LiteralPath (Join-Path $PSScriptRoot '..\..')
 $git = 'C:\Program Files\Git\cmd\git.exe'
 $kst = [TimeZoneInfo]::FindSystemTimeZoneById('Korea Standard Time')
 $date = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow, $kst).ToString('yyyyMMdd')
-$path = "Daily_bot/logs/market_traces_$date.csv"
+$candidatePaths = @(
+    "Daily_bot/logs/market_traces_$date.csv",
+    "Daily_bot/logs/fills_$date.csv"
+)
+$paths = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 $log = Join-Path (Get-Location).Path "Daily_bot\logs\push_market_trace_$date.tmp"
 
 function Invoke-Git {
@@ -21,8 +25,8 @@ function Write-RunLog($message) {
 
 $index = Join-Path ([IO.Path]::GetTempPath()) ("market-trace-" + [guid]::NewGuid())
 try {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        Write-RunLog "No CSV for $date"
+    if ($paths.Count -eq 0) {
+        Write-RunLog "No market trace or confirmed fill CSV for $date"
         exit 0
     }
     $env:GIT_INDEX_FILE = $index
@@ -32,25 +36,34 @@ try {
     Invoke-Git fetch --no-tags --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main
     $parent = Invoke-Git rev-parse refs/remotes/origin/main
     Invoke-Git read-tree $parent
-    Invoke-Git add --force -- $path
+    foreach ($path in $paths) {
+        Invoke-Git add --force -- $path
+    }
     $tree = Invoke-Git write-tree
     if ($tree -eq (Invoke-Git rev-parse "$parent^{tree}")) {
-        Write-RunLog "$path is already on origin/main"
+        Write-RunLog "$($paths -join ', ') already match origin/main"
         exit 0
     }
     $changed = @(Invoke-Git diff-tree --no-commit-id --name-only -r $parent $tree)
-    if ($changed.Count -ne 1 -or $changed[0] -cne $path) {
-        throw 'Unexpected paths in the market trace commit'
+    $allowed = @{}
+    foreach ($path in $paths) { $allowed[$path] = $true }
+    if ($changed.Count -eq 0 -or @($changed | Where-Object { -not $allowed.ContainsKey($_) }).Count -ne 0) {
+        throw 'Unexpected paths in the daily live-record commit'
     }
-    $size = [long](Invoke-Git cat-file -s "$($tree):$path")
-    if ($size -gt 100MB) { throw "$path exceeds the GitHub 100 MiB limit" }
-    $commit = Invoke-Git commit-tree $tree -p $parent -m "Add market trace for $date"
+    $sizes = @()
+    foreach ($path in $changed) {
+        $size = [long](Invoke-Git cat-file -s "$($tree):$path")
+        if ($size -gt 100MB) { throw "$path exceeds the GitHub 100 MiB limit" }
+        $sizes += $size
+    }
+    $commit = Invoke-Git commit-tree $tree -p $parent -m "Add live market records for $date"
+    $summary = "$($changed -join ', ') ($([long]($sizes | Measure-Object -Sum).Sum) bytes)"
     if ($DryRun) {
         Invoke-Git push --dry-run origin "$($commit):refs/heads/main"
-        Write-RunLog "Dry run verified $path ($size bytes)"
+        Write-RunLog "Dry run verified $summary"
     } else {
         Invoke-Git push origin "$($commit):refs/heads/main"
-        Write-RunLog "Pushed $commit ($path)"
+        Write-RunLog "Pushed ${commit}: $summary"
     }
 } catch {
     Write-RunLog "ERROR $($_.Exception.Message)"

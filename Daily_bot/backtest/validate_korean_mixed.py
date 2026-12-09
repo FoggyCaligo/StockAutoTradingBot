@@ -19,6 +19,9 @@ def validate(root):
     expected=[f'fake_market_traces_{d.year:04d}{d.month:02d}{d.day:02d}.csv' for d in days if d.weekday()<5]
     assert [f['path'] for f in manifest['files']]==expected
     enhanced=manifest['config'].get('auction_vi',False)
+    passive_flow=bool(manifest['config'].get('passive_trend_bias',0)
+                      or manifest['config'].get('flow_burst_strength',0))
+    expected_model_version=(7 if enhanced else 6) if passive_flow else (5 if enhanced else 4)
     auction_counts=defaultdict(int)
     previous_closes=None
     initial=None
@@ -38,7 +41,7 @@ def validate(root):
             assert row['session_date'].replace('-','')==file['path'].removesuffix('.csv')[-8:]
             ticker=row['ticker']; price=int(row['current_price']);prev=int(row['prev_close_price'])
             raw=json.loads(row['raw_json'])
-            assert raw['synthetic'] and raw['model_version']==(5 if enhanced else 4)
+            assert raw['synthetic'] and raw['model_version']==expected_model_version
             state=raw.get('market_state','continuous')
             for event in raw.get('market_events',[]):auction_counts[event['event']]+=1
             assert floor_price(price)==price and .7*prev<=price<=1.3*prev

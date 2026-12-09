@@ -153,11 +153,17 @@ API 키·계좌·접속 설정은 기존 `Daily_bot/.env`에서 읽는다. 기�
 - `fills_YYYYMMDD.csv`: 브로커에서 실제 체결이 확인된 BUY/SELL만 기록하며 `ticker`와 종목명 `name`을 함께 저장. reconciliation 추정 fill은 CSV에서 제외
 - `run_real_YYYYMMDD_HHMMSS.log`: 해당 실거래 세션의 콘솔 실행 로그
 
+Windows 작업 스케줄러의 `StockAutoTradingBot-PushMarketTrace`는 매일 16:00(KST)에
+당일 `market_traces_YYYYMMDD.csv`와, 실제 체결이 있었을 때 생성되는
+`fills_YYYYMMDD.csv`를 한 커밋으로 `origin/main`에 푸시한다. 체결이 없는 날은 trace만
+올라가며, 두 파일이 모두 없는 휴장일에는 성공 상태로 종료한다. 실행 로그와 SQLite DB는
+계좌 정보 노출 가능성과 파일 크기 때문에 자동 업로드 대상이 아니다.
+
 `account_traces_*`, `daily_reference_prices_*`, `orders_*`, `daily_rev.csv`, `trade_fills_audit*.csv`, `kt00001_cash_debug_*` 같은 별도 런타임 파일은 더 이상 생성하지 않는다. 필요한 내부 상태는 SQLite에 유지하므로 거래 로직 자체는 그대로 동작한다.
 
 ## 가상 호가 시장 백테스트
 
-표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 관측 변동성·가격대·잔량 분산을 반영한 `korean` 프로필이다. [한국장 보정과 새 6개월 자료](docs/KOREAN_VOLATILITY_20261128.md)를 참조한다. 이전 모형은 `--fake-profile ordinary-bull` 또는 `--fake-profile legacy`로 선택한다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), `x/n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
+표준 러너에 `--market-source fake`를 추가하면 난수 시드로 재현 가능한 가상 주문장을 생성하여 같은 전략으로 replay한다. 실제 기록은 기본 `--market-source real`이며 기존 명령을 그대로 쓴다. 가상 생성의 기본값은 20종목과 관측 변동성·가격대·잔량 분산을 반영한 `korean` 프로필이다. [한국장 보정과 새 6개월 자료](docs/KOREAN_VOLATILITY_20261128.md)를 참조한다. 이전 모형은 `--fake-profile ordinary-bull` 또는 `--fake-profile legacy`로 선택한다. 장기 방향은 매수·매도 호가 추가량 비율로 만들고, 별도의 큰 한쪽 수급 편향을 5틱마다 다시 뽑는다. [일반 상승장 설정과 검증](docs/ORDINARY_BULL_MARKET.md), 수급 편향·`n/a~d` 변동 설정, 틱 단위 CSV와 하루 그래프·호가 재생은 [가상 시장 사용법](docs/FAKE_MARKET_BACKTEST.md)을 참조한다.
 
 ## 현재 전략과 맞춘 백테스트
 
