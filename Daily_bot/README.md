@@ -347,8 +347,8 @@ market_trace_collection:
 
 `Daily_bot/.env`의 `BROKER_PROVIDER=kiwoom|toss|mock`으로 선택한다.
 미설정 시 기존 키움 동작을 유지한다. `--dry-run`은 항상 로컬 mock을 선택하며
-`--real`은 설정된 브로커를 사용한다. 실주문은 기존 `is_real_trade=true` 또는
-`--real --enable-trading` 설정이 필요하다. 미허용 상태는 시세 수집만 수행한다.
+`--real`은 설정된 브로커를 사용한다. 실주문은 기본적으로 허용한다 (`is_real_trade=true`, 미설정 시에도 true).
+`is_real_trade=false`이면 시세 수집만 수행한다. `--real --enable-trading`은 명시적으로 주문을 허용한다.
 토스는 `TOSS_CLIENT_ID`, `TOSS_CLIENT_SECRET`, `TOSS_ACCOUNT_SEQ`(계좌 목록의 accountSeq)를
 설정하고 허용 IP를 등록한다. 국내 KRW 주식에 한정하며 API는
 https://developers.tossinvest.com/docs 의 REST 명세에 따른다.
