@@ -342,3 +342,20 @@ market_trace_collection:
 **전환 전 주의:** 코드 갱신 전에 시작한 예전 Python 프로세스는 자동으로 새 모드로 전환되지 않는다. 실계좌 보유·미체결을 먼저 확인하고 기존 실행 프로세스 및 Windows 작업 스케줄러의 중복 실행 여부를 확인한 뒤, 새 버전으로 시작한다.
 
 
+
+### 브로커 선택 (Daily_bot)
+
+`Daily_bot/.env`의 `BROKER_PROVIDER=kiwoom|toss|mock`으로 선택한다.
+미설정 시 기존 키움 동작을 유지한다. `--dry-run`은 항상 로컬 mock을 선택하며
+`--real`은 설정된 브로커를 사용한다. 실주문은 기존 `is_real_trade=true` 또는
+`--real --enable-trading` 설정이 필요하다. 미허용 상태는 시세 수집만 수행한다.
+토스는 `TOSS_CLIENT_ID`, `TOSS_CLIENT_SECRET`, `TOSS_ACCOUNT_SEQ`(계좌 목록의 accountSeq)를
+설정하고 허용 IP를 등록한다. 국내 KRW 주식에 한정하며 API는
+https://developers.tossinvest.com/docs 의 REST 명세에 따른다.
+토스 호가와 현재가는 별도 조회이므로 시점 차이가 있으며, 요청당 최대 3회/초로 보수적으로 제한한다.
+다른 프로세스와 같은 토스 자격증명을 동시에 사용하면 토큰 재발급으로 기존 토큰이 무효화될 수 있다.
+실계좌 검증 전에는 주문을 활성화하지 않는다. 기존 거래가 전부 정리된 후 브로커를 전환한다.
+키움 데이터는 기존 위치, 토스/mock DB는 `broker_state/<provider>/bot.sqlite3`,
+로그와 슬롯 상태는 `logs/<provider>/`로 분리한다. 동일 브로커 내 계좌 변경 시 별도 작업 디렉터리를 사용한다.
+mock은 로컬 즉시체결·가상 잔고이며 시장 재현 백테스트가 아니다.
+Weekly_bot은 기존 독립 실행 구조를 유지한다.

@@ -25,7 +25,7 @@ def test_explicit_trade_permission_overrides_environment(monkeypatch, environmen
 
 @pytest.mark.parametrize("enabled", [None, True, False])
 def test_mock_mode_never_constructs_live_client(monkeypatch, enabled):
-    monkeypatch.setattr(main, "KiwoomClient", Mock(side_effect=AssertionError("Live client")))
+    monkeypatch.setattr("Daily_bot.broker.factory.KiwoomClient", Mock(side_effect=AssertionError("Live client")))
     assert isinstance(main.build_client(True, enable_trading=enabled), MockKiwoomClient)
 
 
@@ -47,7 +47,7 @@ def test_session_routes_to_requested_mode(monkeypatch, arguments, configured_dry
     monkeypatch.setenv("is_real_trade", "false")
     monkeypatch.setattr("sys.argv", ["bot", *arguments])
     monkeypatch.setattr(main, "load_yaml", lambda _: {"risk": {"dry_run": configured_dry_run}})
-    monkeypatch.setattr(session_slot_runner, "install_daily_slot_closure_policy", lambda: SimpleNamespace(
+    monkeypatch.setattr(session_slot_runner, "install_daily_slot_closure_policy", lambda *args: SimpleNamespace(
         session_date="2026-11-19", closed_slot_count=0, peak_active_count=0,
     ))
     run = Mock()

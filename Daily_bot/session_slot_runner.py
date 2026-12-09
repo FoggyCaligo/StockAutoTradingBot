@@ -115,8 +115,10 @@ class DailySlotClosurePolicy:
         )
 
 
-def install_daily_slot_closure_policy() -> DailySlotClosurePolicy:
-    policy = DailySlotClosurePolicy()
+def install_daily_slot_closure_policy(provider=None) -> DailySlotClosurePolicy:
+    provider = provider or bot_main.resolve_provider()
+    state_path = STATE_PATH if provider == "kiwoom" else STATE_PATH.parent / provider / STATE_PATH.name
+    policy = DailySlotClosurePolicy(state_path)
     original_attempt_stop_loss = bot_main._attempt_stop_loss_safely
     original_resolve_empty_slots = bot_main.resolve_empty_slots
     original_get_active_tickers = bot_main._get_active_tickers
@@ -197,11 +199,12 @@ def install_daily_slot_closure_policy() -> DailySlotClosurePolicy:
 
 def main() -> None:
     # Quote-only mode must bypass all position, order and force-sell logic.
-    # --real selects Kiwoom. Explicit --enable-trading overrides the environment
+    # --real selects the configured broker. Explicit --enable-trading overrides the environment
     # for this process; otherwise is_real_trade still controls order permission.
     args = bot_main.parse_args()
     cfg = bot_main.load_yaml(args.config)
     dry_run = True if args.dry_run else False if args.real else cfg["risk"]["dry_run"]
+    dry_run = bot_main.resolve_provider(dry_run) == "mock"
     enable_trading = True if args.enable_trading else None
     probe_client = bot_main.build_client(dry_run, enable_trading=enable_trading)
     if not dry_run and not getattr(probe_client, "is_real_trade", False):
@@ -210,7 +213,7 @@ def main() -> None:
         run_quote_collector(args.config, dry_run=False)
         return
 
-    policy = install_daily_slot_closure_policy()
+    policy = install_daily_slot_closure_policy("mock") if dry_run else install_daily_slot_closure_policy()
     print(
         "Daily slot policy active: capital-based slot limit; unused slots use 0.71%; "
         "take-profit returned slots freely refill at 0.90% before stop-buy time; "
