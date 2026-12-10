@@ -122,13 +122,13 @@ Dynamic expected-return stop은 `.env`를 사용한다.
 
 ```text
 DYNAMIC_EXPECT_STOP_PERCENT=-0.1      # 코드 기본값
-DYNAMIC_EXPECT_STOP_CONSECUTIVE=3     # 코드 기본값
+DYNAMIC_EXPECT_STOP_CONSECUTIVE=1     # 코드 기본값
 ```
 
 기본 동작:
 
 - 보유 중에도 20호가로 기대수익률을 다시 계산한다.
-- 기대수익률이 `-0.1% 이하`인 상태가 `3회 연속`이면 dynamic stop을 실행한다.
+- 기대수익률이 `-0.1% 이하`인 상태가 `1회`이면 dynamic stop을 실행한다.
 - 해당 종목은 같은 날 재진입 금지.
 - 해당 손절이 사용하던 슬롯은 그 거래일 동안 폐쇄.
 - 다음 거래일에는 슬롯 폐쇄 상태를 초기화하고 새 자본으로 슬롯 수를 다시 계산.
@@ -168,7 +168,7 @@ live-equivalent 슬롯 폐쇄 기본 로직은 `replay_dynamic_expect_debounce_r
 - `top_ratio = 1.0`
 - 전일 등락률 필터 OFF
 - orderbook bid/ask 선형 감쇠 `1.0 -> 0.0`
-- dynamic stop `-0.1% / 3회`
+- dynamic stop `-0.1% / 1회`
 - 손절 슬롯 당일 폐쇄
 - 손절 종목 당일 재진입 금지
 - 11:30 신규매수 마감

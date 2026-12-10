@@ -12,7 +12,7 @@ from Daily_bot.backtest import replay_dynamic_expect_debounce as replay
 
 
 LIVE_DYNAMIC_EXPECT_STOP_THRESHOLD = -0.1
-LIVE_DYNAMIC_EXPECT_STOP_CONSECUTIVE = 3
+LIVE_DYNAMIC_EXPECT_STOP_CONSECUTIVE = 1
 LIVE_STOP_BUY_TIME = "11:30"
 LIVE_SLOT_POLICY_OUT = "Daily_bot/backtest/results/backtest_replay_live_slot_policy.csv"
 

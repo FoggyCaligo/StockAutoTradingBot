@@ -43,7 +43,7 @@ KOSPI와 KOSDAQ 전체에서 유동성이 충분한 종목을 대상으로 20호
 - 슬롯 계산 단위: `500만 원`
 - 총 보유 하드 상한: `10종목`
 - 고정 장중 손절: 비활성
-- dynamic expected-return stop: 기본 `-0.1%` 이하가 `3회 연속`
+- dynamic expected-return stop: 기본 `-0.1%` 이하가 `1회`
 - 일손실 제한: `10%`
 
 ## 호가 기반 예상가
@@ -88,7 +88,7 @@ KOSPI와 KOSDAQ 전체에서 유동성이 충분한 종목을 대상으로 20호
 
 ```text
 expected_return <= -0.1%
-3회 연속 관측
+1회 관측
 ```
 
 조건이 충족되면 기존 매도주문을 취소하고 실행 가능한 매도호가 근처로 청산한다.
@@ -237,7 +237,7 @@ python -m Daily_bot.backtest.replay_refill_threshold \
   --orderbook-bid-linear-decay-min-weight 0.0 \
   --orderbook-ask-linear-decay-min-weight 0.0 \
   --dynamic-expect-stop-threshold -0.1 \
-  --dynamic-expect-stop-consecutive 3 \
+  --dynamic-expect-stop-consecutive 1 \
   --entry-anchor-stop-consecutive 3 \
   --out Daily_bot/backtest/results/backtest_replay_live_slot_policy.csv
 ```
@@ -263,7 +263,7 @@ python -m Daily_bot.backtest.replay_refill_threshold \
 - 20호가 감쇠 계산
 - `0.71%` 최초 진입 기준
 - `0.90%` 익절 재진입 기준
-- dynamic stop `-0.1% / 3회`
+- dynamic stop `-0.1% / 1회`
 - 손절 슬롯 당일 폐쇄
 - 손절 종목 당일 재진입 금지
 - 자본 기반 슬롯 계산
