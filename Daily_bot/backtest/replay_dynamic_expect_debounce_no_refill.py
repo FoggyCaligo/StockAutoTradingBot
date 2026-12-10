@@ -12,7 +12,7 @@ from Daily_bot.backtest import replay_dynamic_expect_debounce as replay
 
 
 LIVE_DYNAMIC_EXPECT_STOP_THRESHOLD = -0.1
-LIVE_DYNAMIC_EXPECT_STOP_CONSECUTIVE = 2
+LIVE_DYNAMIC_EXPECT_STOP_CONSECUTIVE = 1
 LIVE_EQUIVALENT_OUT = "Daily_bot/backtest/results/backtest_replay_live_current.csv"
 
 
@@ -31,7 +31,7 @@ def main() -> None:
     """Run the current live-equivalent debounced dynamic-expectation replay.
 
     Strategy, market-time, universe, and risk defaults come from settings.yaml.
-    The live dynamic stop defaults to -0.1% for 2 consecutive observations.
+    The live dynamic stop defaults to -0.1% for one observation.
     After the first ``dynamic_expect_stop`` exit in a session, additional buys are
     blocked for the remainder of that session. Existing positions continue to be
     managed normally. The block is reset when the next replay session starts.

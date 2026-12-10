@@ -396,7 +396,7 @@ def run_execution_replay(arguments, config):
                 if base._is_after_time(stamp, a['force_sell_time']): reason = 'force_exit_time'
                 elif a['max_hold_seconds_before_exit']>0 and (now-base._parse_timestamp(p.first_fill)).total_seconds()>a['max_hold_seconds_before_exit']: reason = 'time_stop_loss'
                 elif price<=p.stop: reason = 'stop_loss'
-                elif p.dynamic_count>=max(1,a.get('dynamic_expect_stop_consecutive',2)): reason = 'dynamic_expect_stop'
+                elif p.dynamic_count>=max(1,a.get('dynamic_expect_stop_consecutive',1)): reason = 'dynamic_expect_stop'
                 elif p.anchor_count>=max(1,a.get('entry_anchor_stop_consecutive',3)): reason = 'entry_anchor_expect_stop'
                 if reason:
                     matcher.cancel(p.sell, now, 'replace_exit')

@@ -14,7 +14,7 @@ def run_backtest_dynamic_expect_debounce(
     top_n_per_day: int,
     stop_loss_percent: float,
     dynamic_expect_stop_threshold_percent: float = 0.0,
-    dynamic_expect_stop_consecutive: int = 2,
+    dynamic_expect_stop_consecutive: int = 1,
     entry_anchor_stop_threshold_percent: float | None = None,
     entry_anchor_stop_consecutive: int = 3,
     min_prev_day_change_percent: float = 0.0,
@@ -580,7 +580,7 @@ def run_backtest_dynamic_expect_debounce(
 def main() -> None:
     custom_parser = argparse.ArgumentParser(add_help=False)
     custom_parser.add_argument("--dynamic-expect-stop-threshold", type=float, default=0.0)
-    custom_parser.add_argument("--dynamic-expect-stop-consecutive", type=int, default=2)
+    custom_parser.add_argument("--dynamic-expect-stop-consecutive", type=int, default=1)
     custom_parser.add_argument("--entry-anchor-stop-threshold", type=float, default=None)
     custom_parser.add_argument("--entry-anchor-stop-consecutive", type=int, default=3)
     custom_args, remaining = custom_parser.parse_known_args()

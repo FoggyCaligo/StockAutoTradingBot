@@ -36,7 +36,7 @@ def load_csv_bytes(data):
     return sorted(rows,key=lambda r:(r.session_date,r.created_at,r.ticker))
 
 
-def replay_day(rows,capital=1000000,fill_model='standard'):
+def replay_day(rows,capital=1000000,fill_model='standard',dynamic_stop_consecutive=None):
     captured={}
     originals={name:getattr(base,name) for name in ['load_traces','resolve_replay_db_path','load_session_capital_bases','write_backtest_reports']}
     old_argv=sys.argv
@@ -49,6 +49,7 @@ def replay_day(rows,capital=1000000,fill_model='standard'):
     base.write_backtest_reports=capture
     sys.argv=['replay_refill_threshold','--refill-min-expected-return','0.90','--starting-capital-krw',str(capital),
         '--ignore-selected-signals','--ignore-actual-fill-exits','--trend-filter-disabled','--fill-model',fill_model]
+    if dynamic_stop_consecutive is not None:sys.argv+=['--dynamic-expect-stop-consecutive',str(dynamic_stop_consecutive)]
     if fill_model=='conservative':sys.argv+=['--max-tape-gap-seconds','15']
     try:
         with contextlib.redirect_stdout(io.StringIO()):runner.main()
@@ -104,13 +105,15 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--input',type=Path,required=True)
     ap.add_argument('--output',type=Path,required=True);ap.add_argument('--wait',action='store_true');ap.add_argument('--resume',action='store_true')
     ap.add_argument('--capital',type=int,default=1000000)
+    ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=1)
     ap.add_argument('--sell-tax-rate',type=float,default=.002,help='2026 ordinary-share total sell tax; explicit historical overrides allowed')
     ap.add_argument('--fill-model',choices=['standard','conservative'],default='standard');args=ap.parse_args()
     if not math.isfinite(args.sell_tax_rate) or not 0<=args.sell_tax_rate<1:raise ValueError('invalid sell tax rate')
+    if args.dynamic_expect_stop_consecutive<1:raise ValueError('dynamic stop consecutive must be positive')
     base.DEFAULT_SELL_TAX_RATE=args.sell_tax_rate
     days=[];trades=[];sources=[]
     args.output.mkdir(parents=True,exist_ok=True)
-    identity=dict(input=str(args.input.resolve()),capital=args.capital,fill_model=args.fill_model,sell_tax_rate=args.sell_tax_rate)
+    identity=dict(input=str(args.input.resolve()),capital=args.capital,fill_model=args.fill_model,sell_tax_rate=args.sell_tax_rate,dynamic_stop_consecutive=args.dynamic_expect_stop_consecutive)
     if args.resume and (args.output/'progress.json').exists():
         saved=json.loads((args.output/'progress.json').read_text())
         if saved.get('identity')!=identity:raise ValueError('resume requires identical input/capital/fill/tax settings')
@@ -128,7 +131,7 @@ def main():
                 suffix=name.removesuffix('.csv')[-8:];day_key=suffix[:4]+'-'+suffix[4:6]+'-'+suffix[6:]
                 if day_key in completed:continue
                 rows=load_csv_bytes(z.read(name));day=rows[0].session_date
-                result=replay_day(rows,args.capital,args.fill_model)
+                result=replay_day(rows,args.capital,args.fill_model,args.dynamic_expect_stop_consecutive)
                 daily=[]
                 for t in result:
                     item=asdict(t);gross=t.sell_amount_krw-t.buy_amount_krw
@@ -149,7 +152,7 @@ def main():
         dates={d['date'] for d in subset};summaries[label]=summarize(subset,[t for t in trades if t['session_date'] in dates],args.capital)
     report=dict(capital_basis_krw=args.capital,capital_policy='fixed each session; no compounding',
         fee_rate_per_side=base.DEFAULT_FEE_RATE,sell_tax_rate=base.DEFAULT_SELL_TAX_RATE,
-        fill_model=args.fill_model,sources=sources,summaries=summaries,days=days,trades=trades)
+        fill_model=args.fill_model,dynamic_stop_consecutive=args.dynamic_expect_stop_consecutive,sources=sources,summaries=summaries,days=days,trades=trades)
     (args.output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     for name,values in [('days',days),('trades',trades)]:
         with (args.output/f'{name}.csv').open('w',encoding='utf-8-sig',newline='') as fp:

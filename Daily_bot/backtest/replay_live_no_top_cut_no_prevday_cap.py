@@ -23,7 +23,7 @@ def main() -> None:
     original_argv = sys.argv
     injected = [
         "--dynamic-expect-stop-threshold", "-0.1",
-        "--dynamic-expect-stop-consecutive", "2",
+        "--dynamic-expect-stop-consecutive", "1",
         "--top-ratio", "1.0",
         "--max-prev-day-change", "0.0",
         "--out", "Daily_bot/backtest/results/backtest_live_no_top_cut_no_prevday_cap.csv",
