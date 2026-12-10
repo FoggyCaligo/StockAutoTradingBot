@@ -112,7 +112,7 @@ def main() -> None:
     original_argv = sys.argv
     injected = [
         "--dynamic-expect-stop-threshold", "-0.1",
-        "--dynamic-expect-stop-consecutive", "3",
+        "--dynamic-expect-stop-consecutive", "2",
         "--top-ratio", "1.0",
         "--max-prev-day-change", "0.0",
     ]

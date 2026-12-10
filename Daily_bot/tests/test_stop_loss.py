@@ -269,3 +269,29 @@ def test_monitor_stop_loss_does_not_trigger_when_all_stop_loss_is_disabled(monke
     assert client.cancel_calls == []
     assert client.limit_sell_calls == []
 
+
+
+def test_dynamic_stop_requires_two_consecutive_observations_by_default(monkeypatch):
+    from Daily_bot.risk import stop_loss
+
+    monkeypatch.delenv("DYNAMIC_EXPECT_STOP_CONSECUTIVE", raising=False)
+    monkeypatch.delenv("DYNAMIC_EXPECT_STOP_PERCENT", raising=False)
+    monkeypatch.setattr(stop_loss, "_dynamic_expect_stop_counts", {})
+    returns = iter([-0.2, 0.0, -0.2, -0.2])
+
+    def predict(candidate, snapshot, **kwargs):
+        candidate.expect_revenue_percent = next(returns)
+        return candidate
+
+    monkeypatch.setattr(stop_loss, "calc_expected_return", predict)
+    client = _ClientStub()
+    recorder = _RecorderStub()
+    positions = [_Position(ticker="005930", quantity=3, avg_price=10000)]
+    cfg = {"risk": {"stop_loss_percent": 0.0}, "market": {"stop_buy_time": "11:30"}}
+
+    for _ in range(3):
+        assert monitor_stop_loss(client, recorder, positions, client.get_open_orders(), cfg) == (False, None)
+        assert not client.limit_sell_calls
+
+    assert monitor_stop_loss(client, recorder, positions, client.get_open_orders(), cfg) == (True, "005930")
+    assert client.limit_sell_calls == [("005930", 3, 9750)]
