@@ -281,7 +281,7 @@ stop_loss_percent: 0.0
 
 ```text
 DYNAMIC_EXPECT_STOP_PERCENT = -0.1
-DYNAMIC_EXPECT_STOP_CONSECUTIVE = 1
+DYNAMIC_EXPECT_STOP_CONSECUTIVE = 2
 ```
 
 즉:
@@ -290,7 +290,7 @@ DYNAMIC_EXPECT_STOP_CONSECUTIVE = 1
 expected_return <= -0.1%
 ```
 
-상태가 1회 관측되면 dynamic stop이 발생한다.
+상태가 2회 연속 관측되면 dynamic stop이 발생한다.
 
 한 번 임계값 위로 회복되면 연속 카운트는 다시 0으로 리셋된다.
 
@@ -357,7 +357,7 @@ daily_loss_limit_percent: 10.0
 
 다음을 재현한다.
 
-- dynamic stop `-0.1% / 1회`
+- dynamic stop `-0.1% / 2회`
 - 손절 슬롯 당일 폐쇄
 - 손절 종목 당일 재진입 금지
 - 자본 기반 슬롯
@@ -387,7 +387,7 @@ python -m Daily_bot.backtest.replay_refill_threshold \
 - 같은 예상가 계산
 - 최초 진입 0.71%
 - 익절 재진입 0.90%
-- dynamic stop -0.1% / 1회
+- dynamic stop -0.1% / 2회
 - 손절 슬롯 당일 폐쇄
 - 손절 종목 same-day block
 - 자본 기반 슬롯 수
@@ -410,4 +410,4 @@ python -m Daily_bot.backtest.replay_refill_threshold \
 
 ## 18. 현재 정책을 한 문장으로 요약
 
-> KOSPI+KOSDAQ의 유동성 있는 종목을 20호가 기반 균형가격으로 평가하고, 미사용 슬롯은 0.71%, 익절 반환 슬롯은 0.90% 기준으로 11:30까지 반복 운용하되, 예상가가 -0.1% 이하로 1회 무너지면 해당 포지션을 청산하고 그 슬롯은 당일 폐쇄한다.
+> KOSPI+KOSDAQ의 유동성 있는 종목을 20호가 기반 균형가격으로 평가하고, 미사용 슬롯은 0.71%, 익절 반환 슬롯은 0.90% 기준으로 11:30까지 반복 운용하되, 예상가가 -0.1% 이하로 2회 연속 무너지면 해당 포지션을 청산하고 그 슬롯은 당일 폐쇄한다.

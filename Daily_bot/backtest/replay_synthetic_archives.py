@@ -105,7 +105,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--input',type=Path,required=True)
     ap.add_argument('--output',type=Path,required=True);ap.add_argument('--wait',action='store_true');ap.add_argument('--resume',action='store_true')
     ap.add_argument('--capital',type=int,default=1000000)
-    ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=1)
+    ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=2)
     ap.add_argument('--sell-tax-rate',type=float,default=.002,help='2026 ordinary-share total sell tax; explicit historical overrides allowed')
     ap.add_argument('--fill-model',choices=['standard','conservative'],default='standard');args=ap.parse_args()
     if not math.isfinite(args.sell_tax_rate) or not 0<=args.sell_tax_rate<1:raise ValueError('invalid sell tax rate')
