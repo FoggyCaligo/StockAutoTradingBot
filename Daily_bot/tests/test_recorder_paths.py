@@ -278,6 +278,29 @@ def test_confirmed_fill_csv_excludes_inferred_sources_but_preserves_them_in_sqli
     recorder.conn.close()
 
 
+def test_rebuild_session_fill_exports_keeps_broker_confirmed_eod_reconciliation(tmp_path):
+    recorder = Recorder(tmp_path / "bot.sqlite3")
+    filled_at = datetime(2026, 6, 11, 9, 31, 0)
+    original = Fill(
+        order_id="BUY-CONFIRMED",
+        ticker="005930",
+        quantity=1,
+        price=70_000,
+        filled_at=filled_at,
+    )
+    recorder.save_fill(original, side="BUY", source="wait_buy_filled")
+    recorder.replace_fill(original, side="BUY", source="eod_reconciliation")
+
+    recorder.rebuild_session_fill_exports("2026-06-11")
+
+    with (tmp_path / "logs" / "fills_20260611.csv").open(encoding="utf-8-sig") as fp:
+        rows = list(csv.DictReader(fp))
+    assert [(row["broker_order_id"], row["source"]) for row in rows] == [
+        ("BUY-CONFIRMED", "eod_reconciliation"),
+    ]
+    recorder.conn.close()
+
+
 def test_confirmed_fill_exports_are_separated_by_trade_date(tmp_path):
     recorder = Recorder(tmp_path / "bot.sqlite3")
     recorder.save_fill(

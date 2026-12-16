@@ -588,7 +588,7 @@ def add_market_arguments(parser: argparse.ArgumentParser) -> None:
         ("flow-burst-interval-ticks", 1, int,
          "ticks between one-sided random passive-flow bias redraws"),
         ("flow-burst-strength", 0., float,
-         "maximum absolute short-flow bias; sampled magnitude is 50-100% of this value"),
+         "maximum absolute short-flow bias; sampled magnitude is 50-100%% of this value"),
         ("passive-flow-price-impact-bps", 0., float,
          "full-session reference impact in bps at a hypothetical signed flow bias of 1"),
         ("cancellation-probability", .45, float, "independent cancellation probability per level"),
@@ -608,7 +608,7 @@ def add_market_arguments(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--fake-" + name, default=None if name in profiled else default,
                             type=kind, help=help_text)
     parser.add_argument('--fake-auction-vi',action='store_true',help='ordinary-share closing auction and dynamic/static VI')
-    parser.add_argument('--fake-kospi200',action='store_true',help='3%/2% VI instead of general-stock 6%/4%')
+    parser.add_argument('--fake-kospi200',action='store_true',help='3%%/2%% VI instead of general-stock 6%%/4%%')
     parser.add_argument("--fake-no-viewer", action="store_true", help="omit per-day HTML viewer")
 
 
