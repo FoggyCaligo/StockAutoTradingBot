@@ -820,7 +820,10 @@ def reconcile_broker_fills(
     purged = 0
     if hasattr(recorder, "purge_superseded_sell_reconciliation_fills"):
         purged = int(recorder.purge_superseded_sell_reconciliation_fills(session) or 0)
-    recorder.rebuild_session_fill_exports(session)
+    if hasattr(recorder, "export_confirmed_broker_fills"):
+        recorder.export_confirmed_broker_fills(session, broker_entries)
+    else:
+        recorder.rebuild_session_fill_exports(session)
     return {
         "broker_fill_count": len(broker_entries),
         "inserted_or_updated": updated,

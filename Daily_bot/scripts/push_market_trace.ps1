@@ -25,6 +25,15 @@ function Write-RunLog($message) {
 
 $index = Join-Path ([IO.Path]::GetTempPath()) ("market-trace-" + [guid]::NewGuid())
 try {
+    if ((Get-Date).DayOfWeek -notin @('Saturday', 'Sunday')) {
+        for ($attempt = 1; $attempt -le 3 -and $paths.Count -lt $candidatePaths.Count; $attempt++) {
+            Write-RunLog "WARNING missing daily record(s): $(@($candidatePaths | Where-Object { $_ -notin $paths }) -join ', ')"
+            if ($DryRun) { break }
+            Start-Sleep -Seconds 30
+            $paths = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+        }
+    }
+    $missingFills = ($paths.Count -gt 0 -and $candidatePaths[1] -notin $paths)
     if ($paths.Count -eq 0) {
         Write-RunLog "No market trace or confirmed fill CSV for $date"
         exit 0
@@ -42,6 +51,7 @@ try {
     $tree = Invoke-Git write-tree
     if ($tree -eq (Invoke-Git rev-parse "$parent^{tree}")) {
         Write-RunLog "$($paths -join ', ') already match origin/main"
+        if ($missingFills) { exit 1 }
         exit 0
     }
     $changed = @(Invoke-Git diff-tree --no-commit-id --name-only -r $parent $tree)
@@ -65,6 +75,7 @@ try {
         Invoke-Git push origin "$($commit):refs/heads/main"
         Write-RunLog "Pushed ${commit}: $summary"
     }
+    if ($missingFills) { Write-RunLog "ERROR confirmed fills CSV missing; partial upload only"; exit 1 }
 } catch {
     Write-RunLog "ERROR $($_.Exception.Message)"
     exit 1

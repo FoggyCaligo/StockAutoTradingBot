@@ -945,8 +945,36 @@ class Recorder:
         except (TypeError, ValueError):
             return 0
 
+    def export_confirmed_broker_fills(self, session_date: str, entries) -> None:
+        """Publish broker-confirmed executions independently of SQLite health."""
+        path = self.log_dir / f"fills_{session_date.replace('-', '')}.csv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fields = ["broker_order_id", "ticker", "name", "side", "quantity", "price", "filled_at", "source", "raw_json"]
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode="w", newline="", encoding="utf-8-sig", dir=path.parent, delete=False) as fp:
+            tmp = Path(fp.name)
+            try:
+                writer = csv.DictWriter(fp, fieldnames=fields)
+                writer.writeheader()
+                for fill, side in entries:
+                    writer.writerow(dict(broker_order_id=fill.order_id, ticker=fill.ticker,
+                        name=self._resolve_fill_name(fill), side=side, quantity=fill.quantity,
+                        price=fill.price, filled_at=fill.filled_at.isoformat(),
+                        source="eod_reconciliation", raw_json=json.dumps(fill.raw or {}, ensure_ascii=False)))
+                fp.flush()
+            except BaseException:
+                fp.close()
+                tmp.unlink(missing_ok=True)
+                raise
+        try:
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
     def rebuild_session_fill_exports(self, session_date: str) -> None:
         fill_rows = self.get_session_fills(session_date)
+        if not self._db_enabled or self.conn is None:
+            raise RuntimeError("Cannot rebuild fills CSV: SQLite unavailable; existing CSV preserved")
         fills_csv_path = self.log_dir / f"fills_{session_date.replace('-', '')}.csv"
         if fills_csv_path.exists():
             self._run_csv("rebuild_session_fill_exports unlink fills csv", lambda: fills_csv_path.unlink())
