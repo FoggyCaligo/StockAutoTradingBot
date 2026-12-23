@@ -85,6 +85,7 @@ def test_replay_uses_only_completed_opening_snapshot():
         ("A", "market_snapshot"), ("A", "scan_candidate"), ("B", "market_snapshot")]
     with pytest.raises(ValueError, match="data missing"):
         filter_opening_universe(rows[1:], SETTINGS)
+    assert filter_opening_universe(rows[1:], {**SETTINGS, "allow_legacy_fallback": True}) == rows[1:]
 
 
 def test_synthetic_replay_does_not_use_future_turnover():

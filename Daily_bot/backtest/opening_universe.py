@@ -58,6 +58,12 @@ def filter_opening_universe(traces, settings):
                             and row.current_price > 0}
 
         if eligible is None:
+            if settings.get("allow_legacy_fallback", False):
+                # The old trace already used the previous-day prefiltered universe.
+                # Preserve its recorded entry candidates, never invent unobserved prices.
+                result.extend(row for row in rows if row.phase != PHASE)
+                print(f"Opening universe {day}: previous-day / legacy recorded universe fallback (09:05 unavailable)")
+                continue
             missing.append(day)
             continue
         # Preserve non-candidate traces (including open positions); only

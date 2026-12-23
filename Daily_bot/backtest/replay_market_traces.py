@@ -1967,7 +1967,7 @@ def parse_args():
     parser.add_argument("--stop-loss", type=float, default=float(risk_cfg.get("stop_loss_percent", 4.5)))
     parser.add_argument("--stop-loss-tick-count", type=int, default=int(risk_cfg.get("stop_loss_tick_count", 0) or 0))
     parser.add_argument("--stop-loss-tick-multiplier", type=float, default=float(risk_cfg.get("stop_loss_tick_multiplier", 0.0) or 0.0))
-    parser.add_argument("--sell-tick-offset", type=int, default=int(strategy_cfg.get("sell_tick_offset", 1) or 1))
+    parser.add_argument("--sell-tick-offset", type=int, default=int(strategy_cfg.get("sell_tick_offset", 1)))
     parser.add_argument("--start-buy-time", default=str(market_cfg.get("start_buy_time", "09:30") or "09:30"))
     parser.add_argument("--stop-buy-time", default=str(market_cfg.get("stop_buy_time", "11:30") or "11:30"))
     parser.add_argument("--force-sell-time", default=str(market_cfg.get("force_sell_time", "15:00") or "15:00"))

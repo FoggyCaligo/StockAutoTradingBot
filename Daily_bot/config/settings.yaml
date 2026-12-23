@@ -16,6 +16,7 @@ universe:
   cache_path: "data/krx_latest.csv"
   refresh_daily: true
   opening_snapshot: true
+  allow_legacy_fallback: true  # Backtest only: use historically prefiltered traces when no 09:05 snapshot exists.
   min_market_cap_krw: 250000000000
   min_trading_value_krw: 3000000000
 
@@ -37,7 +38,7 @@ strategy:
   max_intraday_jump_from_prev_scan_percent: 0.0
   orderbook_bid_linear_decay_min_weight: 0.0
   orderbook_ask_linear_decay_min_weight: 0.0
-  sell_tick_offset: 1
+  sell_tick_offset: 0
   scan_interval_seconds: 60
 
 risk:

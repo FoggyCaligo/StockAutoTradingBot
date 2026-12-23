@@ -350,7 +350,7 @@ def main() -> None:
         default=None,
         help="Expected-return threshold to test. Repeat for multiple values. Defaults to -0.1 through -0.5.",
     )
-    parser.add_argument("--sell-tick-offset", type=int, default=int(strategy_cfg.get("sell_tick_offset", 1) or 1))
+    parser.add_argument("--sell-tick-offset", type=int, default=int(strategy_cfg.get("sell_tick_offset", 1)))
     parser.add_argument("--orderbook-levels-per-side", type=int, default=10)
     parser.add_argument(
         "--orderbook-bid-linear-decay-min-weight",

@@ -120,7 +120,7 @@ def trace_active_positions(
     if not positions:
         return
     effective_strategy_cfg = strategy_cfg if isinstance(strategy_cfg, dict) else _default_strategy_cfg()
-    sell_tick_offset = int(effective_strategy_cfg.get("sell_tick_offset", 1) or 1)
+    sell_tick_offset = int(effective_strategy_cfg.get("sell_tick_offset", 1))
     limiter = RateLimiter(quote_rate_limit_per_second)
     scan_cycle_at = datetime.now()
     for position in positions:

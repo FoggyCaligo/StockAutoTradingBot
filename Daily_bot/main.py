@@ -1061,7 +1061,7 @@ def poll_and_record_new_fills(client, recorder: Recorder, cfg: dict | None = Non
     tick_offset = 1
     if cfg is not None:
         order_limiter = RateLimiter(cfg["api"]["order_rate_limit_per_second"])
-        tick_offset = int(cfg["strategy"].get("sell_tick_offset", 1) or 1)
+        tick_offset = int(cfg["strategy"].get("sell_tick_offset", 1))
     stop_loss_tick_count = _resolve_stop_loss_tick_count(cfg)
     stop_loss_tick_multiplier = _resolve_stop_loss_tick_multiplier(cfg)
     try:

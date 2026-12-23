@@ -223,7 +223,7 @@ def monitor_stop_loss(
     stop_loss_percent = float(risk_cfg.get("stop_loss_percent", 0.0) or 0.0)
     dynamic_expected_return_stop = get_dynamic_expected_return_stop_percent()
     dynamic_expected_return_consecutive = get_dynamic_expected_return_stop_consecutive()
-    sell_tick_offset = int(strategy_cfg.get("sell_tick_offset", 1) or 1)
+    sell_tick_offset = int(strategy_cfg.get("sell_tick_offset", 1))
 
     for position in positions:
         snapshot = client.get_20hoga(position.ticker)
