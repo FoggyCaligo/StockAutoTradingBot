@@ -38,7 +38,7 @@ strategy:
   max_intraday_jump_from_prev_scan_percent: 0.0
   orderbook_bid_linear_decay_min_weight: 0.0
   orderbook_ask_linear_decay_min_weight: 0.0
-  sell_tick_offset: 0
+  sell_tick_offset: 1
   scan_interval_seconds: 60
 
 risk:
