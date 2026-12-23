@@ -225,7 +225,7 @@ def can_execute(row):
     return market_metadata(row).get('market_state','continuous') in {'continuous','auction_uncross'}
 
 
-def load_traces(db_path: Path) -> list[TraceRow]:
+def load_traces(db_path: Path, opening_universe: dict | None = None) -> list[TraceRow]:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     columns = {
@@ -280,7 +280,8 @@ def load_traces(db_path: Path) -> list[TraceRow]:
                 raw_json=str(row["raw_json"] or "{}"),
             )
         )
-    return traces
+    from Daily_bot.backtest.opening_universe import filter_opening_universe
+    return filter_opening_universe(traces, opening_universe)
 
 
 def _extract_raw_value(raw: object, keys: list[str]) -> str | None:
@@ -1279,11 +1280,12 @@ def run_backtest(
     selected_signals_override: list[SelectedSignal] | None = None,
     actual_exit_overrides_by_ticker: dict[tuple[str, str], list[ActualExitOverride]] | None = None,
     execution_config=None,
+    opening_universe: dict | None = None,
 ) -> list[BacktestTrade]:
     if execution_config is not None:
         from Daily_bot.backtest.execution_replay import run_execution_replay
         return run_execution_replay(locals(), execution_config)
-    traces = load_traces(db_path)
+    traces = load_traces(db_path, opening_universe) if opening_universe else load_traces(db_path)
     traces = apply_orderbook_level_limit(
         traces,
         levels_per_side=orderbook_levels_per_side,
@@ -1941,6 +1943,7 @@ def parse_args():
     )
     parser.add_argument("--db", default="bot.sqlite3")
     parser.add_argument("--logs-dir", default="")
+    parser.add_argument("--legacy-universe", action="store_true", help="Explicitly replay old prefiltered logs without a verified opening snapshot")
     parser.add_argument("--min-expected-return", type=float, default=float(strategy_cfg.get("min_expected_return_percent", 0.71) or 0.71))
     parser.add_argument(
         "--fallback-min-expected-return",
@@ -2049,6 +2052,11 @@ def parse_args():
         help="Allow immediately marketable buys to consume a capped share of the signal snapshot's ask depth",
     )
     args = parser.parse_args(remaining_argv)
+    universe_cfg = cfg.get("universe", {})
+    args.opening_universe = ({**universe_cfg,
+        "scan_time": market_cfg.get("prewarm_start_time", "09:05"),
+        "deadline": market_cfg.get("universe_scan_deadline", "09:10"),
+    } if universe_cfg.get("opening_snapshot") and not args.legacy_universe else None)
     from Daily_bot.backtest.execution_replay import config_from_args
     try:
         args.execution_config = config_from_args(args)
@@ -2152,6 +2160,7 @@ if __name__ == "__main__":
         selected_signals_override=selected_signals_override,
         actual_exit_overrides_by_ticker=actual_exit_overrides_by_ticker,
         execution_config=args.execution_config,
+        opening_universe=args.opening_universe,
     )
     report_paths = write_backtest_reports(
         out_path=Path(args.out),

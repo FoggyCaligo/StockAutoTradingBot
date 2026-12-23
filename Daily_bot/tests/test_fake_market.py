@@ -172,7 +172,9 @@ def test_cli_fake_and_recorded_paths_replay_identical_trace_equally(tmp_path, fi
     fake_dir = tmp_path/'fake'
     common = [sys.executable, '-m', 'Daily_bot.backtest.replay_refill_threshold',
               '--refill-min-expected-return', '0.90', '--starting-capital-krw', '1000000',
-              '--fill-model', fill_model]
+              '--fill-model', fill_model, '--legacy-universe']
+    # This parity fixture predates the opening-universe filter and specifically
+    # exercises nonempty trades under the historical strategy.
     fake = subprocess.run(common + ['--market-source','fake','--fake-profile','legacy','--fake-output-dir',str(fake_dir),
                                    '--fake-stocks','5','--fake-ticks-per-day','380','--fake-no-viewer'],
                           cwd=tmp_path, env=env, capture_output=True, text=True)

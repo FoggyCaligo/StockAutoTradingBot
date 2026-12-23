@@ -382,6 +382,8 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
         initial_prices = [universe_rng.choice(cfg.initial_price_samples) for _ in range(pool_size)]
     previous = {f"FAKE{i + 1:02d}": floor_price(initial_prices[i % len(initial_prices)])
                 for i in range(pool_size)}
+    # Explicit synthetic assumption: fixed share count with ~1T KRW initial cap.
+    shares = {ticker: max(1, 1_000_000_000_000 // price) for ticker, price in previous.items()}
     current_day = date.fromisoformat(cfg.start_date)
     if cfg.passive_trend_bias or cfg.flow_burst_strength:
         version = 7 if cfg.auction_vi else 6
@@ -422,6 +424,7 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
                                 "volatility and depth partly calibrated on selected stocks; other dynamics are assumptions",
                                 "optional auction/VI uses ordinary-share thresholds and 10s quantization; no derivatives expiry exception",
                                 "strategy replay remains snapshot-based with no bot market impact",
+                                "opening universe uses fixed synthetic shares (~1T KRW initial market cap) and actual simulated execution turnover",
                                 "optional depth calibration fits dispersion only; not a validated market or profit model"],
                 "files": []}
     for day_index in range(cfg.days):
@@ -436,6 +439,7 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
             f"ordinary-bull-reference:{cfg.seed}:{current_day}:{ticker}".encode()).digest()[:8], "big"))
             for ticker in simulated_tickers} if cfg.profile != "legacy" else {}
         books = {ticker: OrderBook(previous[ticker]) for ticker in simulated_tickers}
+        cumulative_turnover = dict.fromkeys(simulated_tickers, 0)
         for ticker, book in books.items():
             book.depth_rng = random.Random(int.from_bytes(hashlib.sha256(
                 f'depth-shock:{cfg.seed}:{current_day}:{ticker}'.encode()).digest()[:8], 'big'))
@@ -500,9 +504,12 @@ def generate_market(out_dir: Path, cfg: MarketConfig, *, viewer: bool = True,
                              if not book.auction or book.auction.mode!='closed' else [])
                     if book.auction:
                         fills += book.auction.finish_tick()
+                    cumulative_turnover[ticker] += sum(f.quantity * f.price for f in fills)
                     if ticker not in recorded_tickers:
                         continue
                     raw = _raw(book, ticker, reference, fills)
+                    raw.update(opening_market_cap_krw=book.last_price * shares[ticker],
+                               opening_trading_value_krw=cumulative_turnover[ticker])
                     if book.auction:raw.update(book.auction.raw())
                     if cfg.profile != "legacy":
                         raw.update(model_version=version, market_profile=cfg.profile)

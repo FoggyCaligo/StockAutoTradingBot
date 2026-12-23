@@ -23,6 +23,7 @@ from Daily_bot.risk.stop_loss import monitor_stop_loss
 from Daily_bot.storage.db import Recorder
 from Daily_bot.strategy.orderbook_predictor import calc_target_sell_price
 from Daily_bot.strategy.signal import calc_expected_return, final_filter, get_candidates_top
+from Daily_bot.strategy.session_universe import get_session_universe
 from Daily_bot.strategy.universe import UniverseConfig, get_candidates, get_kospi_change_percent
 from Daily_bot.telemetry.trace_helpers import trace_active_positions, trace_buy_order_quote, trace_candidate_watchlist
 from Daily_bot.utils import (
@@ -271,11 +272,13 @@ def scan_and_rank(
     cfg: dict,
     kospi_change_percent: float | None = None,
     prev_close_prices: dict[str, int] | None = None,
+    session_candidates: dict[str, Candidate] | None = None,
 ) -> list[Candidate]:
     # This loop is the single quote pass for the whole filtered universe.
     # Every scanned candidate is persisted here, so adding a second
     # "universe recording" pass would only duplicate API traffic.
-    candidates = get_candidates(build_universe_config(cfg), cfg["trend_filter"]["enabled"])
+    candidates = (get_candidates(build_universe_config(cfg), cfg["trend_filter"]["enabled"])
+                  if session_candidates is None else session_candidates)
     candidates = apply_recorded_prev_close_prices(candidates, prev_close_prices or {})
     limiter = RateLimiter(cfg["api"]["quote_rate_limit_per_second"])
     calculated: list[Candidate] = []
@@ -1399,6 +1402,9 @@ def run(
     eod_reconciliation_done = False
     daily_revenue_written = False
     warmed_session = False
+    opening_snapshot = bool(cfg.get("universe", {}).get("opening_snapshot")) and not dry_run
+    session_candidates = None
+    opening_scan_checked = False
     blocked_stop_loss_tickers: set[str] = set()
     watchlist: dict[str, Candidate] = {}
     previous_scan_prices: dict[str, int] = {}
@@ -1457,10 +1463,23 @@ def run(
             time.sleep(5)
             continue
 
+        if opening_snapshot and session_candidates is None and not opening_scan_checked:
+            if is_after_now(cfg["market"]["prewarm_start_time"]):
+                try:
+                    session_candidates = get_session_universe(client, recorder, cfg)
+                    if session_candidates is not None:
+                        recorder.save_daily_reference_prices(session_candidates, source="opening_universe")
+                except Exception as exc:
+                    print(f"Opening universe unavailable: {exc}", flush=True)
+                if session_candidates is None and is_after_now(cfg["market"].get("universe_scan_deadline", "09:10")):
+                    opening_scan_checked = True
+                    print("Opening universe missing; new buys disabled for this session", flush=True)
+
         if is_between_now(cfg["market"].get("prewarm_start_time", cfg["market"]["start_buy_time"]), cfg["market"]["start_buy_time"]) and not warmed_session:
             try:
                 print("Universe warm-up started")
-                prev_close_prices = record_session_prev_close_prices(recorder, cfg)
+                prev_close_prices = ({ticker: c.prev_close_price for ticker, c in (session_candidates or {}).items()}
+                                     if opening_snapshot else record_session_prev_close_prices(recorder, cfg))
                 session_capital_basis = resolve_session_capital_basis(client)
                 session_slot_count = resolve_total_slot_count(cfg, session_capital_basis)
                 session_slot_budget_per_stock = resolve_target_budget_per_stock(cfg, session_capital_basis)
@@ -1508,7 +1527,8 @@ def run(
             continue
 
         if not warmed_session:
-            prev_close_prices = record_session_prev_close_prices(recorder, cfg)
+            prev_close_prices = ({ticker: c.prev_close_price for ticker, c in (session_candidates or {}).items()}
+                                 if opening_snapshot else record_session_prev_close_prices(recorder, cfg))
             session_capital_basis = resolve_session_capital_basis(client)
             session_slot_count = resolve_total_slot_count(cfg, session_capital_basis)
             session_slot_budget_per_stock = resolve_target_budget_per_stock(cfg, session_capital_basis)
@@ -1603,6 +1623,10 @@ def run(
             time.sleep(active_poll_seconds if active_tickers else 5)
             continue
 
+        if opening_snapshot and not session_candidates:
+            time.sleep(active_poll_seconds if active_tickers else 5)
+            continue
+
         state = BotState.SCANNING
         try:
             kospi_change_percent = resolve_kospi_change_percent()
@@ -1612,6 +1636,7 @@ def run(
                 cfg,
                 kospi_change_percent=kospi_change_percent,
                 prev_close_prices=prev_close_prices,
+                **({"session_candidates": session_candidates} if opening_snapshot else {}),
             )
         except Exception as exc:
             print(f"Scan cycle failed: {exc}")

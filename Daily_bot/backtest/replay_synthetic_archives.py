@@ -36,19 +36,21 @@ def load_csv_bytes(data):
     return sorted(rows,key=lambda r:(r.session_date,r.created_at,r.ticker))
 
 
-def replay_day(rows,capital=1000000,fill_model='standard',dynamic_stop_consecutive=None):
+def replay_day(rows,capital=1000000,fill_model='standard',dynamic_stop_consecutive=None,legacy_universe=True):
     captured={}
     originals={name:getattr(base,name) for name in ['load_traces','resolve_replay_db_path','load_session_capital_bases','write_backtest_reports']}
     old_argv=sys.argv
     def capture(**kwargs):
         captured['result']=kwargs['trades']
         return {k:Path('isolated-memory-replay') for k in ['trades','daily_rev','daily_audit']}
-    base.load_traces=lambda path:rows
+    from Daily_bot.backtest.opening_universe import filter_opening_universe
+    base.load_traces=lambda path, opening_universe=None:filter_opening_universe(rows, opening_universe)
     base.resolve_replay_db_path=lambda *args:Path('isolated-memory-replay.sqlite3')
     base.load_session_capital_bases=lambda path:{}
     base.write_backtest_reports=capture
     sys.argv=['replay_refill_threshold','--refill-min-expected-return','0.90','--starting-capital-krw',str(capital),
         '--ignore-selected-signals','--ignore-actual-fill-exits','--trend-filter-disabled','--fill-model',fill_model]
+    if legacy_universe:sys.argv+=['--legacy-universe']
     if dynamic_stop_consecutive is not None:sys.argv+=['--dynamic-expect-stop-consecutive',str(dynamic_stop_consecutive)]
     if fill_model=='conservative':sys.argv+=['--max-tape-gap-seconds','15']
     try:
@@ -107,13 +109,14 @@ def main():
     ap.add_argument('--capital',type=int,default=1000000)
     ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=3)
     ap.add_argument('--sell-tax-rate',type=float,default=.002,help='2026 ordinary-share total sell tax; explicit historical overrides allowed')
+    ap.add_argument('--legacy-universe',action='store_true',help='Replay archived prefiltered data without opening snapshot')
     ap.add_argument('--fill-model',choices=['standard','conservative'],default='standard');args=ap.parse_args()
     if not math.isfinite(args.sell_tax_rate) or not 0<=args.sell_tax_rate<1:raise ValueError('invalid sell tax rate')
     if args.dynamic_expect_stop_consecutive<1:raise ValueError('dynamic stop consecutive must be positive')
     base.DEFAULT_SELL_TAX_RATE=args.sell_tax_rate
     days=[];trades=[];sources=[]
     args.output.mkdir(parents=True,exist_ok=True)
-    identity=dict(input=str(args.input.resolve()),capital=args.capital,fill_model=args.fill_model,sell_tax_rate=args.sell_tax_rate,dynamic_stop_consecutive=args.dynamic_expect_stop_consecutive)
+    identity=dict(input=str(args.input.resolve()),capital=args.capital,fill_model=args.fill_model,sell_tax_rate=args.sell_tax_rate,dynamic_stop_consecutive=args.dynamic_expect_stop_consecutive,legacy_universe=args.legacy_universe)
     if args.resume and (args.output/'progress.json').exists():
         saved=json.loads((args.output/'progress.json').read_text())
         if saved.get('identity')!=identity:raise ValueError('resume requires identical input/capital/fill/tax settings')
@@ -131,7 +134,7 @@ def main():
                 suffix=name.removesuffix('.csv')[-8:];day_key=suffix[:4]+'-'+suffix[4:6]+'-'+suffix[6:]
                 if day_key in completed:continue
                 rows=load_csv_bytes(z.read(name));day=rows[0].session_date
-                result=replay_day(rows,args.capital,args.fill_model,args.dynamic_expect_stop_consecutive)
+                result=replay_day(rows,args.capital,args.fill_model,args.dynamic_expect_stop_consecutive,args.legacy_universe)
                 daily=[]
                 for t in result:
                     item=asdict(t);gross=t.sell_amount_krw-t.buy_amount_krw

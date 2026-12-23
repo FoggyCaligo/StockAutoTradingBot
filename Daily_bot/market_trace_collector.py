@@ -14,6 +14,7 @@ from Daily_bot import main as bot_main
 from Daily_bot.storage.db import Recorder
 from Daily_bot.strategy.signal import calc_expected_return
 from Daily_bot.strategy.universe import get_candidates
+from Daily_bot.strategy.session_universe import get_session_universe
 from Daily_bot.utils import RateLimiter, load_yaml
 
 
@@ -64,36 +65,53 @@ def run(cfg_path: str, *, dry_run: bool = False) -> None:
         while not bot_main._authenticate_client_safely(client):
             time.sleep(5)
         print("Quote-only authentication completed", flush=True)
+        opening_snapshot = bool(cfg.get("universe", {}).get("opening_snapshot")) and not dry_run
         start = cfg.get("market_trace_collection", {}).get("start_time", cfg["market"]["start_buy_time"])
+        universe_start = cfg["market"]["prewarm_start_time"] if opening_snapshot else start
         end = cfg.get("market_trace_collection", {}).get("end_time", cfg["market"].get("end_time", "15:25"))
         interval = max(1, int(cfg.get("market_trace_collection", {}).get("interval_seconds", cfg["strategy"]["scan_interval_seconds"])))
         # A single universe refresh for the session avoids repeated remote universe calls.
         candidates = None
         while not bot_main.is_after_now(end):
-            if not bot_main.is_after_now(start):
+            if not bot_main.is_after_now(universe_start):
                 time.sleep(5)
                 continue
             try:
                 if candidates is None:
-                    candidates = get_candidates(
+                    candidates = (get_session_universe(client, recorder, cfg) if opening_snapshot else get_candidates(
                         bot_main.build_universe_config(cfg),
                         cfg["trend_filter"]["enabled"],
-                    )
+                    ))
+                    if candidates is None:
+                        if bot_main.is_after_now(cfg["market"].get("universe_scan_deadline", "09:10")):
+                            raise RuntimeError("Opening universe missing; no stale fallback")
+                        time.sleep(5)
+                        continue
                     print(f"Quote-only universe initialized: {len(candidates)} tickers", flush=True)
                 if not candidates:
+                    if opening_snapshot:
+                        print("Opening universe contains no eligible tickers", flush=True)
+                        break
                     raise RuntimeError("No eligible tickers in the market universe")
+                if opening_snapshot and not bot_main.is_after_now(start):
+                    time.sleep(5)
+                    continue
                 count, failures = collect_cycle(client, recorder, candidates, cfg)
                 print(f"Market trace cycle completed: saved={count} errors={failures}", flush=True)
                 if count == 0:
                     print("WARNING: no market traces saved; retrying universe and quotes next cycle", flush=True)
-                    candidates = None
+                    if not opening_snapshot:
+                        candidates = None
             except (KeyboardInterrupt, SystemExit):
                 raise
             except Exception as exc:
                 if not recorder._db_enabled or not recorder._csv_enabled:
                     raise RuntimeError("Market trace recording stopped: DB/CSV write failure") from exc
                 print(f"Market trace cycle error: {exc}", flush=True)
-                candidates = None
+                if opening_snapshot and candidates is None and bot_main.is_after_now(cfg["market"].get("universe_scan_deadline", "09:10")):
+                    raise RuntimeError("Opening universe unavailable; collection stopped") from exc
+                if not opening_snapshot:
+                    candidates = None
             time.sleep(interval)
         print("Quote-only collection window ended; exiting normally", flush=True)
     finally:

@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 import requests
 from dotenv import load_dotenv
 
-from Daily_bot.models import Fill, HogaLevel, HogaSnapshot, OrderResult, Position
+from Daily_bot.models import Candidate, Fill, HogaLevel, HogaSnapshot, OrderResult, Position
 from Daily_bot.utils import RateLimiter
 
 
@@ -186,7 +186,7 @@ class KiwoomClient:
             previous = self._last_tr_request_at.get(api_id)
             not_before = previous + interval if previous is not None and interval else None
             # Temporary Kiwoom domestic quote/chart cap (2026-12-09).
-            market_request = path in {self.DOMESTIC_MARKET_COND_PATH, "/api/dostk/chart"} or api_id == self.TR_KA10004_HOGA
+            market_request = path in {self.DOMESTIC_MARKET_COND_PATH, "/api/dostk/chart", "/api/dostk/rkinfo", "/api/dostk/stkinfo"} or api_id == self.TR_KA10004_HOGA
             if market_request and self._last_market_request_at is not None:
                 market_ready = self._last_market_request_at + 0.35
                 not_before = max(not_before or 0.0, market_ready)
@@ -231,6 +231,95 @@ class KiwoomClient:
         if last_exc is not None:
             raise last_exc
         raise RuntimeError(f"Unknown request failure: {method} {url}")
+
+    def get_opening_universe(self, sources, min_market_cap_krw, min_trading_value_krw, *, deadline):
+        """KRX-only current trading-value rankings joined to listed share counts.
+
+        ka10099 provides static share counts and actual previous close; ka10032
+        provides live price and accumulated trading amount (million KRW).
+        Pagination is mandatory unless the descending turnover falls below the
+        threshold. Never use the previous-day ranking/price as a fallback.
+        """
+        from Daily_bot.strategy.session_universe import now_kst
+
+        def integer(value):
+            return int(str(value).replace(",", "").strip())
+
+        def pages(path, tr, payload, key):
+            cont, next_key = "N", ""
+            seen = set()
+            while True:
+                if now_kst() >= deadline:
+                    raise TimeoutError("Opening universe scan deadline exceeded")
+                response = self._request_response(
+                    "POST", path, tr, json=payload, cont_yn=cont,
+                    next_key=next_key, timeout=5, retry=False,
+                )
+                raw = response.json()
+                if str(raw.get("return_code")) != "0" or not isinstance(raw.get(key), list):
+                    raise RuntimeError(f"Invalid opening-universe {tr} response")
+                yield raw[key]
+                if response.headers.get("cont-yn", "N").upper() != "Y":
+                    break
+                next_key = response.headers.get("next-key", "")
+                if not next_key or next_key in seen:
+                    raise RuntimeError(f"Incomplete pagination for {tr}")
+                seen.add(next_key)
+                cont = "Y"
+
+        markets = {"KOSPI": ("0", "001"), "KOSDAQ": ("10", "101")}
+        sources = [sources] if isinstance(sources, str) else sources
+        metadata = {}
+        for source in sources:
+            listing_type, _ = markets[source.upper()]
+            listings = {}
+            for rows in pages("/api/dostk/stkinfo", "ka10099", {"mrkt_tp": listing_type}, "list"):
+                for row in rows:
+                    ticker = self._normalize_ticker(row["code"])
+                    listings[ticker] = row
+            if not listings:
+                raise RuntimeError(f"Empty opening stock listing for {source}")
+            metadata[source] = listings
+
+        candidates = {}
+        for source in sources:
+            _, ranking_type = markets[source.upper()]
+            last_amount = None
+            for rows in pages("/api/dostk/rkinfo", "ka10032",
+                              {"mrkt_tp": ranking_type, "mang_stk_incls": "1", "stex_tp": "1"},
+                              "trde_prica_upper"):
+                below_threshold = False
+                for row in rows:
+                    amount = integer(row["trde_prica"]) * 1_000_000
+                    if amount < 0 or (last_amount is not None and amount > last_amount):
+                        raise RuntimeError("Trading-value ranking is not descending; opening scan rejected")
+                    last_amount = amount
+                    if amount < min_trading_value_krw:
+                        below_threshold = True
+                        break
+                    price = abs(integer(row["cur_prc"]))
+                    ticker = self._normalize_ticker(row["stk_cd"])
+                    info = metadata[source].get(ticker)
+                    if info is None:
+                        # Ranking may contain ETFs/other products outside the
+                        # KOSPI/KOSDAQ ordinary listing; do not add them.
+                        continue
+                    shares = integer(info["listCount"])
+                    if shares <= 0 or price <= 0:
+                        continue
+                    cap = shares * price
+                    if cap < min_market_cap_krw:
+                        continue
+                    previous_close = abs(integer(info["lastPrice"]))
+                    candidates[ticker] = Candidate(
+                        ticker=ticker, name=row["stk_nm"], price=price,
+                        prev_close_price=previous_close, market_cap=cap,
+                        trading_value=amount, trend_ok=True,
+                        prev_day_change_percent=(price / previous_close - 1) * 100 if previous_close else 0.0,
+                    )
+                if below_threshold:
+                    break
+        return candidates
 
     def get_20hoga(self, ticker: str, *, best_effort: bool = False) -> HogaSnapshot:
         payload = {"stk_cd": ticker}

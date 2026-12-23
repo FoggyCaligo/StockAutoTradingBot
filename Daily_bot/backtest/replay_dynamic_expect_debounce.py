@@ -55,6 +55,7 @@ def run_backtest_dynamic_expect_debounce(
     selected_signals_override: list[base.SelectedSignal] | None = None,
     actual_exit_overrides_by_ticker: dict[tuple[str, str], list[base.ActualExitOverride]] | None = None,
     execution_config=None,
+    opening_universe: dict | None = None,
 ) -> list[base.BacktestTrade]:
     """Replay the normal strategy with a debounced forward expected-return stop.
 
@@ -73,7 +74,7 @@ def run_backtest_dynamic_expect_debounce(
 
     consecutive_required = max(1, int(dynamic_expect_stop_consecutive or 1))
     entry_anchor_consecutive_required = max(1, int(entry_anchor_stop_consecutive or 1))
-    traces = base.load_traces(db_path)
+    traces = base.load_traces(db_path, opening_universe) if opening_universe else base.load_traces(db_path)
     traces = base.apply_orderbook_level_limit(
         traces,
         levels_per_side=orderbook_levels_per_side,
@@ -678,6 +679,7 @@ def main() -> None:
         selected_signals_override=selected_signals_override,
         actual_exit_overrides_by_ticker=actual_exit_overrides_by_ticker,
         execution_config=args.execution_config,
+        opening_universe=args.opening_universe,
     )
 
     report_paths = base.write_backtest_reports(

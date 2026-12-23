@@ -48,6 +48,7 @@ def run_backtest_dynamic_expect_stop(
     orderbook_ask_linear_decay_min_weight: float = 1.0,
     selected_signals_override: list[base.SelectedSignal] | None = None,
     actual_exit_overrides_by_ticker: dict[tuple[str, str], list[base.ActualExitOverride]] | None = None,
+    opening_universe: dict | None = None,
 ) -> list[base.BacktestTrade]:
     """Replay the normal strategy, adding one backtest-only exit rule.
 
@@ -59,7 +60,7 @@ def run_backtest_dynamic_expect_stop(
     The live bot and the normal replay_market_traces.py behavior are untouched.
     """
 
-    traces = base.load_traces(db_path)
+    traces = base.load_traces(db_path, opening_universe) if opening_universe else base.load_traces(db_path)
     traces = base.apply_orderbook_level_limit(
         traces,
         levels_per_side=orderbook_levels_per_side,
@@ -546,6 +547,7 @@ def main() -> None:
         orderbook_ask_linear_decay_min_weight=args.orderbook_ask_linear_decay_min_weight,
         selected_signals_override=selected_signals_override,
         actual_exit_overrides_by_ticker=actual_exit_overrides_by_ticker,
+        opening_universe=args.opening_universe,
     )
 
     report_paths = base.write_backtest_reports(

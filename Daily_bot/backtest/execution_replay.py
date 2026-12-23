@@ -257,7 +257,7 @@ def run_execution_replay(arguments, config):
         raise ValueError('conservative execution cannot use actual-fill exit overrides; use --ignore-actual-fill-exits')
     if config.replay_recorded_buy_orders and a['use_selected_signals']:
         raise ValueError('recorded buy orders require --ignore-selected-signals')
-    traces = base.apply_orderbook_level_limit(base.load_traces(a['db_path']),
+    traces = base.apply_orderbook_level_limit((base.load_traces(a['db_path'], a['opening_universe']) if a.get('opening_universe') else base.load_traces(a['db_path'])),
         levels_per_side=a['orderbook_levels_per_side'], sell_tick_offset=a['sell_tick_offset'],
         bid_linear_decay_min_weight=a['orderbook_bid_linear_decay_min_weight'],
         ask_linear_decay_min_weight=a['orderbook_ask_linear_decay_min_weight'])
