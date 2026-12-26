@@ -1,6 +1,5 @@
 market:
-  prewarm_start_time: "09:05"
-  universe_scan_deadline: "09:10"
+  prewarm_start_time: "08:50"
   startup_clear_time: "09:10"
   start_buy_time: "09:30"
   stop_buy_time: "11:30"
@@ -15,8 +14,7 @@ universe:
   csv_path: ""
   cache_path: "data/krx_latest.csv"
   refresh_daily: true
-  opening_snapshot: true
-  allow_legacy_fallback: true  # Backtest only: use historically prefiltered traces when no 09:05 snapshot exists.
+  opening_snapshot: false  # Use the pre-open legacy universe; do not wait for a 09:05 intraday snapshot.
   min_market_cap_krw: 250000000000
   min_trading_value_krw: 3000000000
 
