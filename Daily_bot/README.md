@@ -245,7 +245,7 @@ python -m Daily_bot.backtest.replay_refill_threshold \
   --orderbook-bid-linear-decay-min-weight 0.0 \
   --orderbook-ask-linear-decay-min-weight 0.0 \
   --dynamic-expect-stop-threshold -0.1 \
-  --dynamic-expect-stop-consecutive 3 \
+  --dynamic-expect-stop-consecutive 1 \
   --entry-anchor-stop-consecutive 3 \
   --out Daily_bot/backtest/results/backtest_replay_live_slot_policy.csv
 ```
@@ -367,3 +367,12 @@ https://developers.tossinvest.com/docs 의 REST 명세에 따른다.
 로그와 슬롯 상태는 `logs/<provider>/`로 분리한다. 동일 브로커 내 계좌 변경 시 별도 작업 디렉터리를 사용한다.
 mock은 로컬 즉시체결·가상 잔고이며 시장 재현 백테스트가 아니다.
 Weekly_bot은 기존 독립 실행 구조를 유지한다.
+
+### Toss activation and ranking limitations
+
+- Populate TOSS_CLIENT_ID, TOSS_CLIENT_SECRET, TOSS_ACCOUNT_SEQ locally. Never commit credentials.
+- Run from repository root: python -m Daily_bot.scripts.toss_preflight
+- Only after the read-only preflight succeeds and an account without unrelated holdings or open orders has been chosen, set BROKER_PROVIDER=toss and is_real_trade=true.
+- Toss /api/v1/rankings accepts no input symbol list and returns at most 100 rows, possibly fewer. A cap filter before the API does not change this cap. The cap-first adapter also queries all top-level sectors' constituents, which provide same-day cumulative turnover, and validates overlapping amounts against fresh ranking snapshots. It rejects an incomplete/unproven universe by default. TOSS_ALLOW_TOP100_UNIVERSE=true explicitly accepts a potentially narrower universe.
+- The ranking is broker-provided realtime market turnover; the precise KRX-only cumulative semantics versus combined venues need live verification. Never use a previous-day listing as intraday liquidity.
+- Broker-specific state and fills remain in separate paths under broker_state/toss and logs/toss.

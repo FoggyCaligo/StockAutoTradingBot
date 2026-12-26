@@ -123,6 +123,15 @@ def _snapshot_value(account_snapshot: dict[str, Any] | None, key: str) -> Any:
 
 def extract_fill_costs(fill: Fill, side_upper: str) -> tuple[float | None, float | None]:
     raw = fill.raw if isinstance(fill.raw, dict) else {}
+    execution = raw.get("execution")
+    # Toss reports cumulative order-level costs. Only use them for the matching
+    # full cumulative fill, not for a delta/partial event with a smaller quantity.
+    if isinstance(execution, dict) and raw.get("orderId") == fill.order_id:
+        if _to_float(execution.get("filledQuantity")) == fill.quantity:
+            fee = execution.get("commission")
+            tax = execution.get("tax")
+            return (_to_float(fee) if fee is not None else None,
+                    (0.0 if side_upper != "SELL" else _to_float(tax) if tax is not None else None))
     rows = []
     if isinstance(raw.get("rows"), list):
         rows = [row for row in raw["rows"] if isinstance(row, dict)]

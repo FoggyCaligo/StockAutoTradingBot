@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import requests
 
-from Daily_bot.models import Fill, HogaLevel, HogaSnapshot, OrderResult, Position
+from Daily_bot.models import Candidate, Fill, HogaLevel, HogaSnapshot, OrderResult, Position
 from Daily_bot.utils import RateLimiter
 
 KST = timezone(timedelta(hours=9))
@@ -72,6 +72,221 @@ class TossClient:
         response.raise_for_status()
         return response.json()["result"]
 
+    def get_ranked_opening_universe(self, sources, min_market_cap_krw, min_trading_value_krw, *, deadline):
+        """Toss market turnover ranking cannot be filtered by symbols or paginated.
+
+        Reject an unproven full-market result by default. Explicit opt-in permits
+        the narrower top-100 universe; it never uses yesterday's turnover.
+        """
+        from Daily_bot.strategy.session_universe import now_kst
+
+        def check_deadline():
+            if now_kst() >= deadline:
+                raise TimeoutError("Toss opening universe deadline exceeded")
+
+        check_deadline()
+        allowed = {sources.upper()} if isinstance(sources, str) else {s.upper() for s in sources}
+        if not allowed or not allowed <= {"KOSPI", "KOSDAQ"}:
+            raise ValueError("Toss opening universe supports KOSPI/KOSDAQ only")
+        ranking = self._request("GET", "/api/v1/rankings", params={
+            "type": "MARKET_TRADING_AMOUNT", "marketCountry": "KR",
+            "duration": "realtime", "count": 100})
+        ranked_at = ranking.get("rankedAt")
+        now = now_kst()
+        if not ranked_at or not timedelta(0) <= now - _timestamp(ranked_at) <= timedelta(minutes=2):
+            raise RuntimeError("Toss turnover ranking missing or stale")
+        rows = ranking["rankings"]
+        if not rows or len(rows) > 100:
+            raise RuntimeError("Toss ranking empty or malformed")
+        amounts = [_integer(row["tradingAmount"]) for row in rows]
+        if any(amount < 0 for amount in amounts) or amounts != sorted(amounts, reverse=True):
+            raise RuntimeError("Toss turnover ranking is not descending")
+        # The API may omit rows when quotes fail. Only an explicit opt-in allows
+        # trading on an unproven subset. Even 100 results may omit tied stocks.
+        partial_allowed = os.getenv("TOSS_ALLOW_TOP100_UNIVERSE", "false").strip().lower() == "true"
+        if len(rows) < 100 or amounts[-1] >= min_trading_value_krw:
+            if not partial_allowed:
+                raise RuntimeError("Toss top-100 ranking cannot establish full threshold coverage")
+            print("Toss opening universe: explicitly permitted incomplete top-100 ranking", flush=True)
+        eligible = [row for row, amount in zip(rows, amounts) if amount >= min_trading_value_krw]
+        if not eligible:
+            return {}
+        symbols = [row["symbol"] for row in eligible]
+        if len(set(symbols)) != len(symbols):
+            raise RuntimeError("Duplicate Toss ranking symbol")
+        check_deadline()
+        metadata = self._request("GET", "/api/v1/stocks", params={"symbols": ",".join(symbols)})
+        infos = {info["symbol"]: info for info in metadata}
+        if set(infos) != set(symbols):
+            raise RuntimeError("Incomplete Toss stock metadata")
+        candidates = {}
+        for row in eligible:
+            ticker = row["symbol"]
+            info = infos[ticker]
+            if row["currency"] != "KRW" or info["currency"] != "KRW" or info["market"] not in allowed:
+                continue
+            if info["status"] != "ACTIVE" or info["securityType"] not in {"STOCK", "FOREIGN_STOCK", "DEPOSITARY_RECEIPT"}:
+                continue
+            detail = info.get("koreanMarketDetail") or {}
+            if detail.get("krxTradingSuspended") or detail.get("liquidationTrading"):
+                continue
+            price = _integer(row["price"]["lastPrice"])
+            prev_close = _integer(row["price"]["basePrice"])
+            shares = _integer(info["sharesOutstanding"])
+            if price <= 0 or prev_close <= 0 or shares <= 0:
+                raise RuntimeError("Invalid Toss price/share count")
+            market_cap = price * shares
+            if market_cap >= min_market_cap_krw:
+                candidates[ticker] = Candidate(ticker=ticker, name=info["name"], price=price,
+                    prev_close_price=prev_close, market_cap=market_cap,
+                    trading_value=_integer(row["tradingAmount"]), trend_ok=True,
+                    prev_day_change_percent=(price / prev_close - 1) * 100)
+        check_deadline()
+        return candidates
+
+    def get_opening_universe(self, sources, min_market_cap_krw, min_trading_value_krw, *, deadline):
+        """Cap-first selection with sector-wide daily turnover, not a top-100 cutoff.
+
+        Sector results contain ordinary shares only and no per-row timestamp.
+        Compare them with fresh market rankings and reject unresolved coverage.
+        Explicit top-100 permission can use the narrower ranking adapter instead.
+        """
+        from Daily_bot.strategy.session_universe import now_kst
+
+        def check():
+            if now_kst() >= deadline:
+                raise TimeoutError("Toss opening universe deadline exceeded")
+
+        def call(path, params=None):
+            check()
+            return self._request("GET", path, params=params or {})
+
+        def batches(items):
+            for start in range(0, len(items), 200):
+                yield items[start:start+200]
+
+        def fresh_rank():
+            result = call("/api/v1/rankings", {"type":"MARKET_TRADING_AMOUNT",
+                "marketCountry":"KR", "duration":"realtime", "count":100})
+            at = result.get("rankedAt")
+            if not at or not timedelta(0) <= now_kst()-_timestamp(at) <= timedelta(minutes=2):
+                raise RuntimeError("Toss market ranking missing or stale")
+            rows = result["rankings"]
+            values = [_integer(row["tradingAmount"]) for row in rows]
+            if not values or len(values)>100 or values != sorted(values,reverse=True):
+                raise RuntimeError("Invalid market ranking")
+            return {row["symbol"]:row for row in rows}, values
+
+        sources = [sources] if isinstance(sources,str) else list(sources)
+        if not sources or any(m.upper() not in {"KOSPI","KOSDAQ"} for m in sources):
+            raise ValueError("Toss opening universe supports KOSPI/KOSDAQ only")
+        listed = {}
+        for i, market in enumerate(sources):
+            if i: time.sleep(1.05)  # STOCK_ALL has a one-request-per-second limit.
+            rows = call("/api/v1/stocks/all", {"market":market.upper(),"status":"ACTIVE"})
+            if not rows:
+                raise RuntimeError("Empty Toss market listing")
+            for row in rows:
+                if row["securityType"] in {"STOCK","FOREIGN_STOCK","DEPOSITARY_RECEIPT","REIT"}:
+                    listed[row["symbol"]] = row
+        eligible = {}
+        today = now_kst().date()
+        for symbols in batches(sorted(listed)):
+            infos = {r["symbol"]:r for r in call("/api/v1/stocks", {"symbols":",".join(symbols)})}
+            if set(infos) != set(symbols):
+                raise RuntimeError("Incomplete stock metadata")
+            valid = {}
+            for ticker, info in infos.items():
+                detail = info.get("koreanMarketDetail") or {}
+                if info["currency"] != "KRW" or info["status"] != "ACTIVE" or detail.get("krxTradingSuspended") or detail.get("liquidationTrading"):
+                    continue
+                shares = _integer(info["sharesOutstanding"])
+                if shares<=0:
+                    raise RuntimeError("Missing listed share count")
+                valid[ticker] = (info, shares)
+            if not valid: continue
+            quotes = {r["symbol"]:r for r in call("/api/v1/prices", {"symbols":",".join(valid)})}
+            if set(quotes) != set(valid):
+                raise RuntimeError("Incomplete market price batch")
+            for ticker,(info,shares) in valid.items():
+                row = quotes[ticker]
+                if row["currency"]!="KRW":
+                    raise RuntimeError("Invalid currency")
+                price = _integer(row["lastPrice"])
+                at = _timestamp(row["timestamp"])
+                if at.date()!=today:
+                    continue  # No same-day price update; do not substitute previous-day quote.
+                if at>now_kst() or price<=0:
+                    raise RuntimeError("Invalid current price")
+                if price*shares>=min_market_cap_krw:
+                    eligible[ticker]=(info,price,shares)
+        if not eligible:
+            return {}
+
+        before, _ = fresh_rank()
+        roots = [str(r["sectorId"]) for r in call("/api/v1/sectors")["sectors"] if r["depth"]==0]
+        if not roots:
+            raise RuntimeError("Empty Toss sector catalog")
+        amounts={}
+        for sector_id in roots:
+            for row in call("/api/v1/sectors/"+quote(sector_id,safe="")+"/stocks", {"marketCountry":"KR"})["stocks"]:
+                ticker=row["symbol"]
+                if ticker not in eligible or row["currency"]!="KRW" or row.get("tradingAmount") is None:
+                    continue
+                value=_integer(row["tradingAmount"])
+                if value<0:
+                    raise RuntimeError("Negative sector turnover")
+                amounts[ticker]=max(value,amounts.get(ticker,0))
+        after, rank_values=fresh_rank()
+        overlap=set(before)&set(after)&set(amounts)
+        if not overlap:
+            raise RuntimeError("Cannot verify sector turnover against fresh market ranking")
+        for ticker in overlap:
+            low=_integer(before[ticker]["tradingAmount"])
+            high=_integer(after[ticker]["tradingAmount"])
+            if not low<=amounts[ticker]<=high:
+                raise RuntimeError("Sector turnover not consistent with fresh ranking; no new buys")
+        # Rank also supplies exact turnover for omitted sector constituents.
+        full_cutoff=len(rank_values)==100 and rank_values[-1]<min_trading_value_krw
+        unresolved=[]
+        for ticker in eligible:
+            if ticker in after:
+                amounts[ticker]=_integer(after[ticker]["tradingAmount"])
+            elif ticker not in amounts and not full_cutoff:
+                unresolved.append(ticker)
+        if unresolved:
+            if os.getenv("TOSS_ALLOW_TOP100_UNIVERSE","false").strip().lower()=="true":
+                return self.get_ranked_opening_universe(sources,min_market_cap_krw,min_trading_value_krw,deadline=deadline)
+            raise RuntimeError(f"Toss sector coverage unresolved for {len(unresolved)} cap-qualified stocks")
+
+        candidates={}
+        for ticker,(info,price,shares) in eligible.items():
+            amount=amounts.get(ticker,0)
+            if amount<min_trading_value_krw:
+                continue
+            if ticker in after:
+                price=_integer(after[ticker]["price"]["lastPrice"])
+                previous=_integer(after[ticker]["price"]["basePrice"])
+            else:
+                # Previous close is for reference only, never the cap/turnover filter.
+                boundary=datetime.combine(today,datetime.min.time(),tzinfo=KST)-timedelta(seconds=1)
+                candles=call("/api/v1/candles", {"symbol":ticker,"interval":"1d","count":1,
+                    "before":boundary.isoformat(),"adjusted":"false"})["candles"]
+                if not candles or _timestamp(candles[0]["timestamp"]).date()>=today:
+                    raise RuntimeError("Missing actual previous close")
+                previous=_integer(candles[0]["closePrice"])
+            cap=price*shares
+            if cap<min_market_cap_krw or previous<=0:
+                continue
+            candidates[ticker]=Candidate(ticker=ticker,name=info["name"],price=price,
+                prev_close_price=previous,market_cap=cap,trading_value=amount,trend_ok=True,
+                prev_day_change_percent=(price/previous-1)*100)
+        check()
+        return candidates
+
+    def get_accounts(self):
+        return self._request("GET", "/api/v1/accounts")
+
     def get_20hoga(self, ticker, *, best_effort=False):
         book = self._request("GET", "/api/v1/orderbook", params={"symbol": ticker})
         prices = self._request("GET", "/api/v1/prices", params={"symbols": ticker})
@@ -121,7 +336,7 @@ class TossClient:
 
     def get_positions(self):
         result = self._request("GET", "/api/v1/holdings", account=True)
-        return [Position(r["symbol"], _integer(r["quantity"]), _price(r["averagePurchasePrice"]), r)
+        return [Position(r["symbol"], _integer(r["quantity"]), _price(r["averagePurchasePrice"]), {**r, "cur_prc": r.get("lastPrice")})
                 for r in result["items"] if r["currency"] == "KRW" and _integer(r["quantity"]) > 0]
 
     def get_orderable_cash(self):
@@ -170,7 +385,7 @@ class TossClient:
         if not order_id:
             return None
         row = self.get_order_status(order_id)
-        if row["currency"] != "KRW" or (ticker and row["symbol"] != ticker) or (side and row["side"] != side):
+        if row["orderId"] != order_id or row["currency"] != "KRW" or (ticker and row["symbol"] != ticker) or (side and row["side"] != side):
             raise ValueError("Toss order identity mismatch")
         return self._fill(row)
 

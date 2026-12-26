@@ -5,9 +5,18 @@ Set-Location -LiteralPath (Join-Path $PSScriptRoot '..\..')
 $git = 'C:\Program Files\Git\cmd\git.exe'
 $kst = [TimeZoneInfo]::FindSystemTimeZoneById('Korea Standard Time')
 $date = [TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow, $kst).ToString('yyyyMMdd')
+# Keep Kiwoom and Toss exports separate; never overwrite another provider's day.
+$provider = 'kiwoom'
+$envFile = 'Daily_bot/.env'
+if (Test-Path -LiteralPath $envFile) {
+    $providerLine = Get-Content -LiteralPath $envFile | Where-Object { $_ -match '^\s*BROKER_PROVIDER\s*=' } | Select-Object -Last 1
+    if ($providerLine) { $provider = ($providerLine -split '=',2)[1].Trim().ToLowerInvariant() }
+}
+if ($provider -notin @('kiwoom','toss')) { throw "Unsupported real-record provider: $provider" }
+$recordDir = if ($provider -eq 'toss') { 'Daily_bot/logs/toss' } else { 'Daily_bot/logs' }
 $candidatePaths = @(
-    "Daily_bot/logs/market_traces_$date.csv",
-    "Daily_bot/logs/fills_$date.csv"
+    "$recordDir/market_traces_$date.csv",
+    "$recordDir/fills_$date.csv"
 )
 $paths = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 $log = Join-Path (Get-Location).Path "Daily_bot\logs\push_market_trace_$date.tmp"

@@ -76,9 +76,7 @@ try {
     if ($CollectOnly) {
         $botArguments = @("-u", (Join-Path $botRoot "market_trace_collector.py"), "--real")
     }
-    else {
-        $botArguments += "--enable-trading"
-    }
+    # Respect is_real_trade from the selected broker configuration.
     $process = Start-Process `
         -FilePath $pythonPath `
         -ArgumentList ($botArguments | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) `
