@@ -271,10 +271,10 @@ def test_monitor_stop_loss_does_not_trigger_when_all_stop_loss_is_disabled(monke
 
 
 
-def test_dynamic_stop_requires_three_consecutive_observations_by_default(monkeypatch):
+def test_dynamic_stop_can_require_three_consecutive_observations(monkeypatch):
     from Daily_bot.risk import stop_loss
 
-    monkeypatch.delenv("DYNAMIC_EXPECT_STOP_CONSECUTIVE", raising=False)
+    monkeypatch.setenv("DYNAMIC_EXPECT_STOP_CONSECUTIVE", "3")
     monkeypatch.delenv("DYNAMIC_EXPECT_STOP_PERCENT", raising=False)
     monkeypatch.setattr(stop_loss, "_dynamic_expect_stop_counts", {})
     returns = iter([-0.2, -0.2, 0.0, -0.2, -0.2, -0.1])
@@ -297,10 +297,10 @@ def test_dynamic_stop_requires_three_consecutive_observations_by_default(monkeyp
     assert client.limit_sell_calls == [("005930", 3, 9750)]
 
 
-def test_dynamic_stop_triggers_on_first_adverse_observation_with_override(monkeypatch):
+def test_dynamic_stop_triggers_on_first_adverse_observation_by_default(monkeypatch):
     from Daily_bot.risk import stop_loss
 
-    monkeypatch.setenv("DYNAMIC_EXPECT_STOP_CONSECUTIVE", "1")
+    monkeypatch.delenv("DYNAMIC_EXPECT_STOP_CONSECUTIVE", raising=False)
     monkeypatch.delenv("DYNAMIC_EXPECT_STOP_PERCENT", raising=False)
     monkeypatch.setattr(stop_loss, "_dynamic_expect_stop_counts", {})
     returns = iter([0.0, -0.1])

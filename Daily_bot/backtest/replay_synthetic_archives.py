@@ -108,7 +108,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--input',type=Path,required=True)
     ap.add_argument('--output',type=Path,required=True);ap.add_argument('--wait',action='store_true');ap.add_argument('--resume',action='store_true')
     ap.add_argument('--capital',type=int,default=1000000)
-    ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=3)
+    ap.add_argument('--dynamic-expect-stop-consecutive',type=int,default=1)
     ap.add_argument('--sell-tax-rate',type=float,default=.002,help='2026 ordinary-share total sell tax; explicit historical overrides allowed')
     ap.add_argument('--legacy-universe',action='store_true',help='Replay archived prefiltered data without opening snapshot')
     ap.add_argument('--sell-tick-offset',type=int,default=None,help='Override configured target price tick offset')
